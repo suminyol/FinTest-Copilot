@@ -22,6 +22,33 @@ npm run test:integration -w @fintest/api
   - duplicate-safe repayments, including 5 concurrent identical requests;
   - QA test cases (review, versions, conflicts), executions, defects (lifecycle and duplicates), runs, the AI integration, fault flags and the integrity checks.
 
+### Running against a hosted database
+
+The integration tests also run against a hosted PostgreSQL such as Supabase, using a separate database whose name ends in `_test`. Every query then pays a network round trip, and the tests make many sequential queries, so the run is much slower. Check the round trip first:
+
+```bash
+npm run db:probe -- --test
+```
+
+The figures below were measured by putting a TCP proxy that adds a fixed delay in front of a local PostgreSQL 16 (no TLS, so a real hosted connection adds a few round trips per new connection). They are simulations, not measurements of a Supabase project.
+
+| Measurement                                                        | Before the changes                               | After                                                                                |
+| ------------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `syncScenarios` (30 scenarios), 300 ms round trip, open connection | 9 965 ms (about 33 round trips)                  | 306 ms (1 round trip)                                                                |
+| Same, including a new connection                                   | 10 869 ms                                        | 1 213 ms                                                                             |
+| `qaTestCases.test.ts`, 300 ms round trip                           | Hook timed out after 10 000 ms; 26 tests skipped | 26 passed                                                                            |
+| All 128 integration tests, 300 ms round trip                       | not run (setup failed)                           | 128 passed in 1 024 s; median 4.9 s per test, 95th percentile 23.3 s, slowest 35.1 s |
+| All 128 integration tests, local database                          |                                                  | 128 passed in about 16 s                                                             |
+| Peak connections to the test database during the 300 ms run        |                                                  | 6                                                                                    |
+
+What changed and why:
+
+- `syncScenarios` writes the whole registry in one statement (`jsonb_to_recordset` upsert plus deactivation of unknown keys), instead of one `INSERT` per scenario. Behaviour is unchanged and covered by `qaRegistrySync.test.ts`. The API start-up, the seed and the runner CLI use the same function.
+- The per-test cleanup truncates both schemas in one statement.
+- The integration project sets `testTimeout: 60_000` and `hookTimeout: 60_000`. Vitest projects do not inherit root or command-line options, so `--hookTimeout` on the command line had no effect and the default 10 000 ms applied. With a 300 ms round trip the slowest tests need about 35 s, so the previous 15 s limit would also have failed them.
+
+If the probe reports a round trip well above 400 ms, the slowest tests approach the 60 s limit; use a local PostgreSQL for the test database instead.
+
 ## 2. Playwright API scenarios
 
 ```bash

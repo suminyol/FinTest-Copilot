@@ -16,6 +16,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
+    "db:probe": "tsx --env-file-if-exists=../../.env src/db/probe.ts",
     "db:reset": "tsx --env-file-if-exists=../../.env src/db/migrate.ts down 1000 && npm run db:migrate && npm run db:seed",
     "qa:run": "tsx --env-file-if-exists=../../.env src/modules/qa/runs/cli.ts"
   },

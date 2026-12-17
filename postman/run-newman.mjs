@@ -9,7 +9,7 @@
  * and JUnit reporters are used: the JSON/HTML reporters would embed environment
  * values in the artifacts.
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -24,6 +24,11 @@ if (!envFile) {
   console.error(`Unknown environment "${target}". Use dev or test.`);
   process.exit(2);
 }
+// Read the repository .env like the API and the Playwright suite do; variables
+// already set in the shell (or by CI) take precedence.
+const dotEnv = join(here, '..', '.env');
+if (existsSync(dotEnv)) process.loadEnvFile(dotEnv);
+
 const password = process.env.NEWMAN_ADMIN_PASSWORD ?? process.env.SEED_USER_PASSWORD;
 if (!password) {
   console.error('Set NEWMAN_ADMIN_PASSWORD (or SEED_USER_PASSWORD) to the seeded admin password.');
@@ -33,8 +38,11 @@ const outDir = join(here, '..', 'artifacts', 'newman');
 mkdirSync(outDir, { recursive: true });
 
 const envVar = [{ key: 'adminPassword', value: password }];
-if (process.env.NEWMAN_BASE_URL)
-  envVar.push({ key: 'baseUrl', value: process.env.NEWMAN_BASE_URL });
+// NEWMAN_BASE_URL wins; otherwise the dev environment follows API_PORT when it is set.
+const baseUrl =
+  process.env.NEWMAN_BASE_URL ||
+  (target === 'dev' && process.env.API_PORT ? `http://localhost:${process.env.API_PORT}` : '');
+if (baseUrl) envVar.push({ key: 'baseUrl', value: baseUrl });
 
 newman.run(
   {

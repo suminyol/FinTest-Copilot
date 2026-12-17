@@ -48,13 +48,14 @@ export function useIntegrationApp(
 
   beforeEach(async () => {
     clock.now = new Date();
+    // One statement (one round trip) for both schemas. The pool only ever points
+    // at the database that globalSetup verified ends in "_test".
     await pool.query(
       `TRUNCATE qa.ai_defect_analyses, qa.defect_history, qa.defect_executions, qa.defects,
          qa.execution_logs, qa.test_executions, qa.test_runs, qa.test_case_revisions, qa.test_cases,
-         qa.ai_generations, qa.settings RESTART IDENTITY CASCADE`,
-    );
-    await pool.query(
-      'TRUNCATE los.repayment_transactions, los.repayment_schedule, los.application_status_history, los.loan_applications, los.users RESTART IDENTITY CASCADE',
+         qa.ai_generations, qa.settings,
+         los.repayment_transactions, los.repayment_schedule, los.application_status_history,
+         los.loan_applications, los.users RESTART IDENTITY CASCADE`,
     );
   });
   afterAll(() => pool.end());
