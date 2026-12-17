@@ -88,6 +88,12 @@ export const createApplicationSchema = eligibilityInputSchema.extend({
 });
 
 export type CreateApplicationInput = z.infer<typeof createApplicationSchema>;
+
+/** Partial update: same field rules, at least one field, unknown fields rejected. */
+export const updateApplicationSchema = createApplicationSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Provide at least one field to update');
+export type UpdateApplicationInput = z.infer<typeof updateApplicationSchema>;
 export type EligibilityInputBody = z.infer<typeof eligibilityInputSchema>;
 
 export const listApplicationsQuerySchema = z.strictObject({

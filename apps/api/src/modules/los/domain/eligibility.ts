@@ -38,7 +38,11 @@ const inr = (n: number) => `INR ${n.toLocaleString('en-IN', { maximumFractionDig
  * valid request meets the lending rules. All rules are evaluated so the
  * applicant sees every reason, not only the first.
  */
-export function evaluateEligibility(input: EligibilityInput, asOf: string): EligibilityResult {
+export function evaluateEligibility(
+  input: EligibilityInput,
+  asOf: string,
+  overrides: { minCreditScore?: number } = {},
+): EligibilityResult {
   const rate = interestRateFor(input.creditScore);
   const emiPaise = calculateEmiPaise(toPaise(input.loanAmount), rate, input.tenureMonths);
   const emi = toRupees(emiPaise);
@@ -47,13 +51,8 @@ export function evaluateEligibility(input: EligibilityInput, asOf: string): Elig
   const dti = Math.round((totalObligationPaise / incomePaise) * 10_000) / 10_000;
   const age = ageOn(input.dateOfBirth, asOf);
 
-  const {
-    minApplicantAge,
-    maxApplicantAge,
-    minMonthlyIncome,
-    minCreditScore,
-    maxDebtToIncomeRatio,
-  } = LOAN_RULES;
+  const { minApplicantAge, maxApplicantAge, minMonthlyIncome, maxDebtToIncomeRatio } = LOAN_RULES;
+  const minCreditScore = overrides.minCreditScore ?? LOAN_RULES.minCreditScore;
 
   const checks: EligibilityCheck[] = [
     {

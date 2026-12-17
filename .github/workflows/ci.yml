@@ -1,0 +1,221 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fault:
+        description: Inject a controlled bug to demonstrate that the pipeline fails
+        type: choice
+        default: none
+        options:
+          - none
+          - ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE
+          - MISSING_OWNERSHIP_CHECK
+          - REPAYMENT_IDEMPOTENCY_DISABLED
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  quality:
+    name: Lint, typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - name: API unit tests
+        run: npm run test:unit -w @fintest/api
+      - name: Web unit tests
+        run: npm test -w @fintest/web
+
+  integration:
+    name: API integration tests (isolated test database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Throwaway container reachable only from this job; no password is stored.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: fintest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The integration suite refuses any database whose name does not end in _test.
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/fintest_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration -w @fintest/api
+
+  ai-service:
+    name: AI service tests (mocked LLM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ai
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: services/ai/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  e2e:
+    name: Playwright (API + UI) and Newman
+    needs: [quality, integration, ai-service]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: fintest_e2e_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres@localhost:5432/fintest_e2e_test
+      API_PORT: '4000'
+      LOG_LEVEL: info
+      CORS_ORIGINS: http://localhost:4173
+      BCRYPT_ROUNDS: '4'
+      # The suites register many fictional users; the production default of 20 would throttle them.
+      AUTH_RATE_LIMIT_MAX: '2000'
+      # Only a manual run that asks for a controlled bug enables fault injection.
+      ALLOW_FAULT_INJECTION: ${{ github.event_name == 'workflow_dispatch' && inputs.fault != 'none' }}
+      E2E_BASE_URL: http://localhost:4173
+      E2E_API_URL: http://localhost:4000
+      PW_WORKERS: '2'
+      ARTIFACTS_DIR: ${{ github.workspace }}/artifacts/runs
+      AI_SERVICE_URL: http://localhost:8000
+      LLM_PROVIDER: mock
+      NEWMAN_BASE_URL: http://localhost:4000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: services/ai/requirements*.txt
+
+      - name: Load secrets
+        # Values come from GitHub Secrets when configured. Forks and fresh clones
+        # without them get random per-run values, which is all an ephemeral CI
+        # database needs. Every value is masked before it can reach the log.
+        env:
+          IN_JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
+          IN_SEED_USER_PASSWORD: ${{ secrets.CI_SEED_USER_PASSWORD }}
+          IN_AI_SERVICE_TOKEN: ${{ secrets.CI_AI_SERVICE_TOKEN }}
+        run: |
+          jwt="${IN_JWT_SECRET:-$(openssl rand -hex 32)}"
+          seed="${IN_SEED_USER_PASSWORD:-Ci$(openssl rand -hex 12)9}"
+          ai="${IN_AI_SERVICE_TOKEN:-$(openssl rand -hex 24)}"
+          for v in "$jwt" "$seed" "$ai"; do echo "::add-mask::$v"; done
+          {
+            echo "JWT_SECRET=$jwt"
+            echo "SEED_USER_PASSWORD=$seed"
+            echo "AI_SERVICE_TOKEN=$ai"
+          } >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - name: Install AI service
+        run: pip install -r services/ai/requirements.txt
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+        working-directory: tests/automation
+
+      - name: Migrate and seed the test database
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Build API and web
+        run: |
+          npm run build -w @fintest/api
+          npm run build -w @fintest/web
+
+      - name: Start services
+        run: |
+          mkdir -p artifacts/logs
+          (cd services/ai && nohup python -m uvicorn app.main:app --port 8000 > ../../artifacts/logs/ai.log 2>&1 &)
+          nohup npm run start -w @fintest/api > artifacts/logs/api.log 2>&1 &
+          (cd apps/web && nohup npx vite preview --port 4173 --strictPort > ../../artifacts/logs/web.log 2>&1 &)
+          for url in http://localhost:4000/health http://localhost:8000/health http://localhost:4173/; do
+            for i in $(seq 1 60); do
+              if curl -sf "$url" > /dev/null; then echo "ready: $url"; break; fi
+              if [ "$i" = 60 ]; then echo "::error::$url did not become ready"; exit 1; fi
+              sleep 1
+            done
+          done
+        env:
+          VITE_API_PROXY_TARGET: http://localhost:4000
+
+      - name: Inject controlled bug (manual demonstration only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.fault != 'none' }}
+        env:
+          FAULT: ${{ inputs.fault }}
+        run: |
+          token=$(curl -sf http://localhost:4000/api/los/auth/login -H 'Content-Type: application/json' \
+            -d "{\"email\":\"neha.kapoor@fintest.test\",\"password\":\"$SEED_USER_PASSWORD\"}" | jq -r .data.token)
+          echo "::add-mask::$token"
+          curl -sf -X PUT http://localhost:4000/api/qa/settings/faults -H "Authorization: Bearer $token" \
+            -H 'Content-Type: application/json' -d "{\"active\":[\"$FAULT\"]}" > /dev/null
+          echo "::warning::Controlled bug $FAULT is active for this run; the test suites are expected to fail."
+          sleep 3
+
+      - name: Run all approved automated test cases (Playwright via the QA runner)
+        id: playwright
+        run: npm run qa:run -- --all --trigger CI
+
+      - name: Run Postman collection (Newman)
+        id: newman
+        if: ${{ !cancelled() && steps.playwright.conclusion != 'skipped' }}
+        run: npm run test:newman:ci
+
+      - name: Upload test artifacts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-artifacts-${{ github.run_id }}
+          path: |
+            artifacts/runs
+            artifacts/newman
+            artifacts/logs
+          if-no-files-found: warn
+          retention-days: 14

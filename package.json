@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "tests/automation"
   ],
   "scripts": {
     "dev:api": "npm run dev -w @fintest/api",
@@ -25,7 +26,13 @@
     "db:rollback": "npm run db:rollback -w @fintest/api",
     "db:seed": "npm run db:seed -w @fintest/api",
     "db:reset": "npm run db:reset -w @fintest/api",
-    "dev:web": "npm run dev -w @fintest/web"
+    "dev:web": "npm run dev -w @fintest/web",
+    "test:e2e": "npm test -w @fintest/automation",
+    "test:e2e:api": "npm run test:api -w @fintest/automation",
+    "test:e2e:ui": "npm run test:ui -w @fintest/automation",
+    "qa:run": "npm run qa:run -w @fintest/api --",
+    "test:newman": "node postman/run-newman.mjs dev",
+    "test:newman:ci": "node postman/run-newman.mjs test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

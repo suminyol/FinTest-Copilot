@@ -1,0 +1,2023 @@
+{
+  "info": {
+    "_postman_id": "20c48a66-e054-55cc-a445-a494faf0bbf8",
+    "name": "FinTest Loan API",
+    "description": "Functional API tests for the FinTest Lending demo system (fictional data only). Run in order. Requires the environment variables baseUrl, adminEmail and adminPassword; adminPassword is never stored in exported files and must be supplied at run time.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "description": "",
+      "item": [
+        {
+          "id": "c4d0caaa-9b0a-51b4-a330-e9db3af56082",
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('service reports ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Authentication",
+      "description": "",
+      "item": [
+        {
+          "id": "824c9a0b-c30f-5ab6-bc6b-de38ff6cb7cc",
+          "name": "Register applicant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"email\": \"{{applicantEmail}}\",\n  \"password\": \"{{applicantPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fictional applicant, unique per run. Nothing here is a real credential.",
+                  "const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+                  "pm.collectionVariables.set('applicantEmail', `newman.${id}@postman.fintest.test`);",
+                  "pm.collectionVariables.set('applicantPassword', `Pm${id}9x`);",
+                  "pm.collectionVariables.set('applicantPhone', '9' + String(Math.floor(100000000 + Math.random() * 899999999)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const reg = pm.response.json().data;",
+                  "pm.test('applicant role and token returned', () => {",
+                  "  pm.expect(reg.user.role).to.eql('APPLICANT');",
+                  "  pm.expect(reg.token).to.be.a('string');",
+                  "});",
+                  "pm.test('password hash is never returned', () => pm.expect(reg.user).to.not.have.property('passwordHash'));",
+                  "pm.collectionVariables.set('applicantToken', reg.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "81d38814-305f-543d-a639-804240a61d6f",
+          "name": "Login applicant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{applicantEmail}}\",\n  \"password\": \"{{applicantPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('token and expiry returned', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.token).to.be.a('string');",
+                  "  pm.expect(Date.parse(d.expiresAt)).to.be.above(Date.now());",
+                  "  pm.collectionVariables.set('applicantToken', d.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "69bef1a0-032c-5b35-8bd3-8b7ac3d2d1f3",
+          "name": "Login with wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{applicantEmail}}\",\n  \"password\": \"{{applicantPassword}}-wrong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is INVALID_CREDENTIALS', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('INVALID_CREDENTIALS');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('generic message does not reveal which field was wrong', () =>",
+                  "  pm.expect(pm.response.json().error.message).to.eql('Email or password is incorrect'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8528b1c4-90d4-54c2-b8ee-43f00193714a",
+          "name": "Login with missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2dd09e02-0f70-50bf-9745-9727b8004758",
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returns the signed-in applicant', () =>",
+                  "  pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get('applicantEmail')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ba837d77-198d-5fa5-9365-d2966b5e1de8",
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// adminPassword is never stored in the exported files: pass it at run time,",
+                  "// e.g. newman ... --env-var adminPassword=$SEED_USER_PASSWORD",
+                  "if (!pm.environment.get('adminPassword') && !pm.variables.get('adminPassword')) {",
+                  "  throw new Error('adminPassword is not set. Provide it with --env-var or in your local environment.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('user is an admin', () => pm.expect(d.user.role).to.eql('ADMIN'));",
+                  "pm.collectionVariables.set('adminToken', d.token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Eligibility and applications",
+      "description": "",
+      "item": [
+        {
+          "id": "94480d8a-3e40-5d39-acfe-6ccab40822da",
+          "name": "Eligibility preview - eligible",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/eligibility/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "eligibility",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dateOfBirth\": \"1990-05-10\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('applicant is eligible', () => pm.expect(d.status).to.eql('ELIGIBLE'));",
+                  "pm.test('EMI and rate are positive', () => {",
+                  "  pm.expect(d.emiAmount).to.be.above(0);",
+                  "  pm.expect(d.annualInterestRate).to.be.above(0);",
+                  "});",
+                  "pm.test('every rule check passed', () => d.checks.forEach((c) => pm.expect(c.passed, c.rule).to.be.true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d2516cc6-10a1-526a-beca-27a414b74420",
+          "name": "Eligibility preview - credit score 649",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/eligibility/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "eligibility",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dateOfBirth\": \"1990-05-10\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 649,\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('649 is below the 650 minimum: not eligible', () => pm.expect(d.status).to.eql('NOT_ELIGIBLE'));",
+                  "pm.test('the credit score rule is the one that fails', () =>",
+                  "  pm.expect(d.checks.find((c) => c.rule === 'CREDIT_SCORE').passed).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3eb58a02-8003-59ca-a3e3-23ffbc07d14c",
+          "name": "Eligibility preview - credit score 650",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/eligibility/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "eligibility",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dateOfBirth\": \"1990-05-10\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 650,\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('650 meets the minimum', () =>",
+                  "  pm.expect(pm.response.json().data.checks.find((c) => c.rule === 'CREDIT_SCORE').passed).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1eb0ecca-f9f3-59c6-936e-1d1c6e789214",
+          "name": "Reject loan amount below minimum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 9999,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('validation error points at loanAmount', () => {",
+                  "  const paths = pm.response.json().error.details.map((d) => d.path);",
+                  "  pm.expect(paths).to.include('loanAmount');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "7e536c33-1c19-565a-b8f1-2937e3a981e9",
+          "name": "Reject loan amount above maximum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 1000001,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('validation error points at loanAmount', () => {",
+                  "  const paths = pm.response.json().error.details.map((d) => d.path);",
+                  "  pm.expect(paths).to.include('loanAmount');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fea46ebf-c14c-5070-ad90-c32ac46ed50b",
+          "name": "Reject tenure above maximum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 61\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('validation error points at tenureMonths', () => {",
+                  "  const paths = pm.response.json().error.details.map((d) => d.path);",
+                  "  pm.expect(paths).to.include('tenureMonths');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e0d04c9e-05cd-5b09-a98c-d2d40fec88c3",
+          "name": "Reject tenure below minimum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('validation error points at tenureMonths', () => {",
+                  "  const paths = pm.response.json().error.details.map((d) => d.path);",
+                  "  pm.expect(paths).to.include('tenureMonths');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8b55b151-823d-5f64-9a5d-db850cc08fa8",
+          "name": "Reject blank mandatory field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"   \",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('validation error points at fullName', () => {",
+                  "  const paths = pm.response.json().error.details.map((d) => d.path);",
+                  "  pm.expect(paths).to.include('fullName');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "bde5a555-9c51-521f-b8b0-e78e23a72c4d",
+          "name": "Submit valid application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('application is submitted', () => {",
+                  "  pm.expect(d.status).to.eql('SUBMITTED');",
+                  "  pm.expect(d.referenceNo).to.match(/^LN-\\d+$/);",
+                  "  pm.expect(d.loan.amount).to.eql(120000);",
+                  "  pm.expect(d.loan.tenureMonths).to.eql(12);",
+                  "});",
+                  "pm.collectionVariables.set('applicationId', d.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1f8fc86f-639e-5214-a52c-f938abadb261",
+          "name": "Reject second pending application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Kavya Iyer\",\n  \"dateOfBirth\": \"1990-05-10\",\n  \"phone\": \"{{applicantPhone}}\",\n  \"addressLine\": \"14 Test Lane, Koramangala\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560034\",\n  \"employmentType\": \"SALARIED\",\n  \"employerName\": \"Fictional Systems Pvt Ltd\",\n  \"monthlyIncome\": 80000,\n  \"existingMonthlyEmi\": 5000,\n  \"creditScore\": 760,\n  \"loanPurpose\": \"PERSONAL\",\n  \"loanAmount\": 120000,\n  \"tenureMonths\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is PENDING_APPLICATION_EXISTS', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('PENDING_APPLICATION_EXISTS');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c0ee0499-eb7a-5250-8495-6a496ff5b32f",
+          "name": "Get own application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('returns the submitted application', () =>",
+                  "  pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('applicationId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "86249414-87f3-5d4b-b372-c3041776a75c",
+          "name": "List own applications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only the applicant\\'s single application is listed', () => {",
+                  "  const list = pm.response.json().data;",
+                  "  pm.expect(list).to.have.lengthOf(1);",
+                  "  pm.expect(list[0].id).to.eql(pm.collectionVariables.get('applicationId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Authorization",
+      "description": "",
+      "item": [
+        {
+          "id": "ed4d48cc-51b6-56f8-aa36-d152d22a8e0a",
+          "name": "Register second applicant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Curious Applicant\",\n  \"email\": \"{{intruderEmail}}\",\n  \"password\": \"{{intruderPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fictional applicant, unique per run. Nothing here is a real credential.",
+                  "const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+                  "pm.collectionVariables.set('intruderEmail', `newman.${id}@postman.fintest.test`);",
+                  "pm.collectionVariables.set('intruderPassword', `Pm${id}9x`);",
+                  "pm.collectionVariables.set('applicantPhone', '9' + String(Math.floor(100000000 + Math.random() * 899999999)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('intruderToken', pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "235047d2-227f-57e7-bc9c-56f863d1ceff",
+          "name": "Other applicant cannot read the application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruderToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is APPLICATION_NOT_FOUND', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('APPLICATION_NOT_FOUND');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});",
+                  "pm.test('no application data leaks', () => pm.expect(pm.response.json()).to.not.have.property('data'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0c19f475-3c4e-5da1-ba6b-086a0ef0d7e2",
+          "name": "Other applicant cannot read the repayments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruderToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is APPLICATION_NOT_FOUND', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('APPLICATION_NOT_FOUND');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9741d59a-4f9e-571c-9af8-87eb9751e2c9",
+          "name": "Applicant cannot approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/admin/applications/{{applicationId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "admin",
+                "applications",
+                "{{applicationId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is FORBIDDEN', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('FORBIDDEN');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "49e46fdd-e144-5eac-a16f-ee1e6e2de0b6",
+          "name": "Missing token is rejected",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is AUTH_REQUIRED', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('AUTH_REQUIRED');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e4dcd856-4b69-5456-891f-771f1f9ad5bb",
+          "name": "Tampered token is rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}x"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code is AUTH_INVALID', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('AUTH_INVALID');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "015dff21-357b-51c0-8871-c64217c50a22",
+          "name": "Applicant cannot use the QA platform API",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/test-cases",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "qa",
+                "test-cases"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is FORBIDDEN', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('FORBIDDEN');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Admin decision",
+      "description": "",
+      "item": [
+        {
+          "id": "08725ed5-4831-5b96-984a-4d7942b2bde1",
+          "name": "Admin approves the application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/admin/applications/{{applicationId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "admin",
+                "applications",
+                "{{applicationId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Approved by the Postman suite\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('application is approved', () => pm.expect(pm.response.json().data.status).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2ef84463-02c0-5c7c-be65-8db1b129113d",
+          "name": "Approving twice is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/admin/applications/{{applicationId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "admin",
+                "applications",
+                "{{applicationId}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('second decision is refused with 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Repayment",
+      "description": "",
+      "item": [
+        {
+          "id": "dd36494a-33b3-5e11-8aa1-043399b235ff",
+          "name": "Repayment schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().data;",
+                  "const paise = (n) => Math.round(n * 100);",
+                  "pm.test('one instalment per month of tenure', () => pm.expect(r.schedule).to.have.lengthOf(12));",
+                  "pm.test('principal adds up to the loan amount', () =>",
+                  "  pm.expect(r.schedule.reduce((s, i) => s + paise(i.principal), 0)).to.eql(paise(120000)));",
+                  "pm.test('balances chain from instalment to instalment', () => {",
+                  "  r.schedule.forEach((i, n) => {",
+                  "    if (n > 0) pm.expect(paise(i.openingBalance)).to.eql(paise(r.schedule[n - 1].closingBalance));",
+                  "  });",
+                  "  pm.expect(paise(r.schedule[r.schedule.length - 1].closingBalance)).to.eql(0);",
+                  "});",
+                  "pm.test('nothing is paid yet', () => pm.expect(r.transactions).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5ceee1a3-1b5b-58b6-a933-d0806f105db6",
+          "name": "Paying out of order is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installmentNo\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is INSTALLMENT_OUT_OF_ORDER', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('INSTALLMENT_OUT_OF_ORDER');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "159f2e11-4250-590f-bf77-40cfa24188b1",
+          "name": "Pay instalment 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{repaymentKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installmentNo\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('repaymentKey', 'newman-' + Date.now() + '-' + Math.random().toString(36).slice(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json().data.transaction;",
+                  "pm.test('transaction recorded for instalment 1', () => pm.expect(t.installmentNo).to.eql(1));",
+                  "pm.collectionVariables.set('transactionId', t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "752a15d2-fe74-5fc1-8e3f-6980c618e17e",
+          "name": "Repeat with the same idempotency key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{repaymentKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installmentNo\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('replayed with 200, not processed again', () => pm.response.to.have.status(200));",
+                  "pm.test('Idempotent-Replayed header is set', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));",
+                  "pm.test('same transaction is returned', () => {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.replayed).to.be.true;",
+                  "  pm.expect(d.transaction.id).to.eql(pm.collectionVariables.get('transactionId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fc8c3584-3bb1-57b6-be7f-0e5a8ee6aadd",
+          "name": "Paying an instalment twice is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installmentNo\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is INSTALLMENT_ALREADY_PAID', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('INSTALLMENT_ALREADY_PAID');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "513619d7-7d36-55da-a3d9-c8548bffa905",
+          "name": "Unknown instalment is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"installmentNo\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('error code is INSTALLMENT_NOT_FOUND', () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql('INSTALLMENT_NOT_FOUND');",
+                  "  pm.expect(e.message).to.be.a('string');",
+                  "  pm.expect(e.requestId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "593c0379-79b9-5f68-930a-ee7a61ca7117",
+          "name": "Exactly one transaction exists",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{applicantToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/los/applications/{{applicationId}}/repayments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "los",
+                "applications",
+                "{{applicationId}}",
+                "repayments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().data;",
+                  "pm.test('no duplicate transaction was created', () => pm.expect(r.transactions).to.have.lengthOf(1));",
+                  "pm.test('summary shows one paid instalment and 2 next', () => {",
+                  "  pm.expect(r.summary.paidInstallments).to.eql(1);",
+                  "  pm.expect(r.summary.nextDue.installmentNo).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 QA platform and data validation",
+      "description": "",
+      "item": [
+        {
+          "id": "0e5d7963-0e65-5c2c-94ef-bdfd99e3b636",
+          "name": "Admin permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "qa",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('admin can manage settings and users', () => {",
+                  "  const p = pm.response.json().data.permissions;",
+                  "  pm.expect(p).to.include.members(['settings:manage', 'users:manage', 'testcases:review']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0069222d-6726-5c0e-9480-80b98926e441",
+          "name": "Report summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/reports/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "qa",
+                "reports",
+                "summary"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('summary has numeric totals', () => {",
+                  "  const s = pm.response.json().data;",
+                  "  pm.expect(s.testCases.total).to.be.a('number');",
+                  "  pm.expect(s.executions.total).to.be.a('number');",
+                  "  pm.expect(s.defects.total).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "67f10c61-6c46-50b4-a8ec-e70b78d2bbbf",
+          "name": "Database integrity checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/qa/db-integrity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "qa",
+                "db-integrity"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().data;",
+                  "r.checks.forEach((c) => pm.test(`integrity: ${c.title}`, () => pm.expect(c.violationCount, JSON.stringify(c.sample)).to.eql(0)));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "applicantEmail",
+      "value": ""
+    },
+    {
+      "key": "applicantPassword",
+      "value": ""
+    },
+    {
+      "key": "applicantPhone",
+      "value": ""
+    },
+    {
+      "key": "applicantToken",
+      "value": ""
+    },
+    {
+      "key": "intruderEmail",
+      "value": ""
+    },
+    {
+      "key": "intruderPassword",
+      "value": ""
+    },
+    {
+      "key": "intruderToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "repaymentKey",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    }
+  ]
+}

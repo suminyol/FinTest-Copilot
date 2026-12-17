@@ -83,4 +83,5 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-export const homePathFor = (user: User) => (user.role === 'ADMIN' ? '/admin' : '/dashboard');
+export const homePathFor = (user: User) =>
+  user.role === 'ADMIN' ? '/admin' : user.role === 'APPLICANT' ? '/dashboard' : '/qa';

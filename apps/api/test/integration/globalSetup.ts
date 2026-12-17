@@ -30,6 +30,7 @@ export default async function setup(project: TestProject) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
+    await client.query('DROP SCHEMA IF EXISTS qa CASCADE');
     await client.query('DROP SCHEMA IF EXISTS los CASCADE');
     await client.query('DROP TABLE IF EXISTS public.pgmigrations');
   } finally {

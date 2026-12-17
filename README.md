@@ -1,22 +1,67 @@
 # FinTest Copilot (AutoTest)
 
 An AI-assisted testing platform for a **simulated** Loan Origination System (LOS).
-It combines a demo loan app (the system under test), a QA dashboard, Playwright automation and
-two AI helpers: a test case generator and a defect analyzer.
+It combines a demo loan app (the system under test), a QA dashboard, a Playwright automation framework,
+a Postman/Newman API suite, and two AI helpers: a test case generator and a defect analyzer.
 
 > All data is fictional. There are no real banking, credit bureau or payment integrations.
-> Test statuses come only from Playwright's own results; the AI never decides PASS/FAIL.
+> Test statuses come only from Playwright's own results; the AI never decides PASS/FAIL,
+> never runs generated code and never changes a defect's status.
 
-- [Implementation plan and roadmap](docs/IMPLEMENTATION_PLAN.md)
-- [API documentation](docs/API.md)
+## Documentation
+
+| Document                                           | Contents                                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Architecture](docs/ARCHITECTURE.md)               | Components, data model, execution flow, defect lifecycle, RBAC, controlled faults |
+| [Test plan](docs/TEST_PLAN.md)                     | Scope, business-rule traceability, levels, entry/exit criteria, risks             |
+| [Test cases](docs/TEST_CASES.md)                   | The seeded test case catalogue, by feature                                        |
+| [Bug reports](docs/BUG_REPORTS.md)                 | Real bugs found while building this, and a defect found by the platform itself    |
+| [API testing](docs/API_TESTING.md)                 | Vitest, Playwright, Newman and database validation                                |
+| [AI module](docs/AI_MODULE.md)                     | Generator and analyzer: guardrails, configuration, errors, mock provider          |
+| [Loan API reference](docs/API.md)                  | Endpoints and business rules of the demo loan app                                 |
+| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | The original plan and roadmap                                                     |
 
 ## Status
 
-| Phase | Scope                                                              | State   |
-| ----- | ------------------------------------------------------------------ | ------- |
-| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done    |
-| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done    |
-| 5+    | Automation suite, QA platform, AI modules, reporting, CI           | Planned |
+| Phase | Scope                                                              | State                                                                              |
+| ----- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done                                                                               |
+| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done                                                                               |
+| 5     | QA schema, test case management, executions, defects, RBAC         | Done                                                                               |
+| 6     | Playwright framework, automation registry, runner                  | Done                                                                               |
+| 7     | AI service: test generation and defect analysis                    | Done (verified with the mock provider only; see [Limitations](#known-limitations)) |
+| 8     | QA dashboard, reports (CSV/PDF), Postman/Newman, GitHub Actions    | Done                                                                               |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    LOS[Loan app pages]
+    QA[QA platform /qa]
+  end
+  subgraph API["Express API :4000"]
+    LOSAPI[/api/los/]
+    QAAPI[/api/qa/]
+    RUNNER[Runner service]
+  end
+  PG[(PostgreSQL 16<br/>schemas los + qa)]
+  PW[Playwright suite]
+  AI["AI service :8000<br/>FastAPI + LangChain"]
+  LLM[(Groq or mock)]
+  LOS --> LOSAPI
+  QA --> QAAPI
+  LOSAPI --> PG
+  QAAPI --> PG
+  QAAPI -- "approved, allowlisted cases" --> RUNNER
+  RUNNER -- "spawn, no shell, --grep @KEYS" --> PW
+  PW -- "HTTP + browser" --> LOSAPI
+  RUNNER -- "results.json, screenshots, traces" --> PG
+  QAAPI -- "X-Internal-Token" --> AI
+  AI --> LLM
+```
+
+More diagrams (data model, execution sequence, defect state machine) are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## The demo loan application ("FinTest Lending")
 
@@ -41,12 +86,47 @@ two AI helpers: a test case generator and a defect analyzer.
 | ------------------------------------------------------------ | ----------------------------------------------------------- |
 | ![Admin review](docs/screenshots/07-admin-review-detail.png) | ![Repayments](docs/screenshots/09-applicant-repayments.png) |
 
+## The QA platform ("FinTest Copilot", `/qa`)
+
+| Area                   | What it does                                                                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**           | Live KPIs from the database (pass rate, executions, open defects, coverage), outcome trend, coverage by feature, defects by severity, recent runs and defects. Filters for date, type, status and priority.                        |
+| **Test cases**         | Create, edit (optimistic versioning), approve/reject (admin), archive/restore, delete, search, group by feature, revision and execution history. Cases are **Automated** (linked to an allowlisted scenario) or **Manual only**.   |
+| **Test execution**     | Run selected or all approved automated cases with Playwright; record manual results. Screenshots, traces and an HTML report are kept for every failure.                                                                            |
+| **Defects**            | Create from a failed execution, lifecycle `NEW → ASSIGNED → IN_PROGRESS → FIXED → RETEST → CLOSED` (plus reopen/reject), comments, field history. A repeated failure is linked to the open defect instead of creating a duplicate. |
+| **AI test generator**  | Turns a requirement into suggested test cases. Missing information is flagged, never invented. Each suggestion is reviewed and saved as a **Draft**; nothing generated is ever executed.                                           |
+| **AI defect analysis** | Suggests a failure summary, possible root causes, debugging steps, severity and an action. Suggestions only, stored as history.                                                                                                    |
+| **Reports**            | Summary, coverage, trends, manual vs automated, CSV and PDF export, and a PDF per execution.                                                                                                                                       |
+| **Settings**           | AI status, automation registry, DB integrity checks, users and roles (admin), controlled faults (admin).                                                                                                                           |
+
+|                                                                  |                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![QA overview](docs/screenshots/11-qa-overview.png)              | ![Test cases](docs/screenshots/12-qa-test-cases.png)                 |
+| ![AI review](docs/screenshots/13-qa-ai-review.png)               | ![Runs](docs/screenshots/14-qa-runs.png)                             |
+| ![Failed execution](docs/screenshots/15-qa-failed-execution.png) | ![Defect AI analysis](docs/screenshots/16-qa-defect-ai-analysis.png) |
+| ![Reports](docs/screenshots/17-qa-reports.png)                   | ![Settings](docs/screenshots/18-qa-settings.png)                     |
+
 More screenshots are in [`docs/screenshots/`](docs/screenshots).
+
+### Roles
+
+Enforced by the API; the UI only hides controls.
+
+| Role        | Can do                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| ADMIN       | Everything, including approving/rejecting test cases, managing users and toggling controlled faults |
+| QA_ENGINEER | Read drafts, write test cases, run tests, record results, manage defects, use AI                    |
+| VIEWER      | Read approved cases, executions, defects and reports                                                |
+
+### Controlled faults
+
+To show that the suite catches regressions, an admin can switch on one of three deliberate bugs (Settings → Controlled faults). They require `ALLOW_FAULT_INJECTION=true` and are refused when `NODE_ENV=production`. Each run records which faults were active. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#controlled-bug-injection).
 
 ## Prerequisites
 
 - Node.js 22+ and npm 10+
 - PostgreSQL 16, either a local install or `docker compose`
+- Python 3.12+ for the AI service (optional: the rest works without it)
 
 ## Run it locally
 
@@ -67,6 +147,9 @@ Edit `.env`:
 - `POSTGRES_PASSWORD`: choose a local password, and put the same one inside `DATABASE_URL` and `TEST_DATABASE_URL`.
 - `JWT_SECRET`: 32+ random characters (`openssl rand -base64 48`).
 - `SEED_USER_PASSWORD`: the password every demo user gets.
+- `AI_SERVICE_TOKEN`: a shared secret for the API and the AI service (`openssl rand -hex 32`).
+- `LLM_PROVIDER`: `groq` with a `GROQ_API_KEY`, or `mock` for a deterministic, clearly labelled offline provider.
+- `AUTH_RATE_LIMIT_MAX`: raise it (for example `1000`) if you run the automation suite locally.
 
 **3. Start PostgreSQL** (skip if you use your own server)
 
@@ -90,6 +173,8 @@ npm run db:migrate
 npm run db:seed
 ```
 
+This creates the loan data and the QA data (QA staff accounts and 37 test cases).
+
 **5. Start the API and the web app** (in two terminals)
 
 ```bash
@@ -102,20 +187,36 @@ npm run dev:web
 
 Open **http://localhost:5173**. The API runs on http://localhost:4000, and the web dev server proxies `/api` to it.
 
+**6. Start the AI service** (optional, third terminal)
+
+```bash
+cd services/ai && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+```bash
+cd services/ai && set -a && . ../../.env && set +a && .venv/bin/python -m uvicorn app.main:app --port 8000
+```
+
+Without it, or with no `GROQ_API_KEY` and `LLM_PROVIDER=groq`, the AI pages show that AI is unavailable and everything else keeps working.
+
 ### Demo accounts
 
 All accounts use the password from `SEED_USER_PASSWORD` (`.env.example` sets `Demo@Pass123`).
 
-| Email                      | Role      | Seeded state                                           |
-| -------------------------- | --------- | ------------------------------------------------------ |
-| `neha.kapoor@fintest.test` | Admin     | —                                                      |
-| `vikram.rao@fintest.test`  | Admin     | —                                                      |
-| `asha.verma@fintest.test`  | Applicant | LN-001001 approved, 3 of 12 instalments paid           |
-| `rohan.mehta@fintest.test` | Applicant | LN-001002 awaiting review (eligible)                   |
-| `kabir.singh@fintest.test` | Applicant | LN-001003 awaiting review (not eligible: credit score) |
-| `priya.nair@fintest.test`  | Applicant | LN-001004 rejected (debt-to-income)                    |
-| `arjun.das@fintest.test`   | Applicant | LN-001005 fully repaid (closed)                        |
-| `meera.iyer@fintest.test`  | Applicant | No applications yet                                    |
+| Email                       | Role        | Seeded state                                                            |
+| --------------------------- | ----------- | ----------------------------------------------------------------------- |
+| `neha.kapoor@fintest.test`  | Admin       | —                                                                       |
+| `vikram.rao@fintest.test`   | Admin       | —                                                                       |
+| `asha.verma@fintest.test`   | Applicant   | LN-001001 approved, 3 of 12 instalments paid                            |
+| `rohan.mehta@fintest.test`  | Applicant   | LN-001002 awaiting review (eligible)                                    |
+| `kabir.singh@fintest.test`  | Applicant   | LN-001003 awaiting review (not eligible: credit score)                  |
+| `priya.nair@fintest.test`   | Applicant   | LN-001004 rejected (debt-to-income)                                     |
+| `arjun.das@fintest.test`    | Applicant   | LN-001005 fully repaid (closed)                                         |
+| `meera.iyer@fintest.test`   | Applicant   | No applications yet                                                     |
+| `sana.qureshi@fintest.test` | QA engineer | Writes, runs and triages tests; cannot approve cases or change settings |
+| `rahul.bose@fintest.test`   | Viewer      | Read-only QA dashboards and reports                                     |
+
+Admins land on the loan review queue and reach the QA platform from the **QA platform** link; QA engineers and viewers land on `/qa`.
 
 To return to this exact state at any time:
 
@@ -125,24 +226,38 @@ npm run db:reset
 
 ## Testing
 
-```bash
-npm test
-```
+| Command                                                                                         | What it does                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `npm test`                                                                                      | API unit + integration tests (Vitest, against `fintest_test`) and web unit tests                            |
+| `npm run test:unit -w @fintest/api`                                                             | API unit tests only (no database needed)                                                                    |
+| `npm run test:integration -w @fintest/api`                                                      | API integration tests                                                                                       |
+| `npm run test:e2e`                                                                              | Whole Playwright suite (API + UI) against a running app                                                     |
+| `npm run test:e2e:api` / `npm run test:e2e:ui`                                                  | Only the API or UI Playwright projects                                                                      |
+| `npm run qa:run -- --all`                                                                       | Run every approved automated case through the platform runner and store the results (exit 1 on any failure) |
+| `npm run qa:run -- --cases TC-0001,TC-0007`                                                     | Run selected cases                                                                                          |
+| `npm run test:newman`                                                                           | Postman collection via Newman against the dev environment                                                   |
+| `npm run test:newman:ci`                                                                        | Same, against the test environment                                                                          |
+| `cd services/ai && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest` | AI service tests (no network; the LLM is faked)                                                             |
+| `npm run typecheck` / `npm run lint` / `npm run format:check`                                   | Static checks                                                                                               |
 
-This runs every workspace:
+The integration setup rebuilds the test database schema on each run and refuses to touch any database whose name does not end in `_test`. The runner refuses to start when `NODE_ENV=production`.
 
-- **API unit tests**: eligibility boundaries, EMI and schedule maths, date edge cases, input validation.
-- **API integration tests**: real HTTP calls against the real `fintest_test` database, covering auth, RBAC, record ownership, validation, approval and rejection, concurrent approvals, and duplicate-safe repayments (including 5 concurrent identical requests).
-- **Web unit tests**: the form schema and formatters.
+Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSWORD`; the exported collection and environments contain no credentials. The collection is in [`postman/`](postman).
 
-The integration setup rebuilds the test database schema on each run and refuses to touch any database whose name does not end in `_test`.
+Details and the latest verified results are in [docs/API_TESTING.md](docs/API_TESTING.md).
 
-| Command                                                       | What it does                             |
-| ------------------------------------------------------------- | ---------------------------------------- |
-| `npm test`                                                    | All tests                                |
-| `npm run test:unit -w @fintest/api`                           | API unit tests only (no database needed) |
-| `npm run test:integration -w @fintest/api`                    | API integration tests                    |
-| `npm run typecheck` / `npm run lint` / `npm run format:check` | Static checks                            |
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and `feat/**`, on pull requests, and on manual dispatch:
+
+1. **quality**: lint, format check, typecheck, API unit tests, web tests.
+2. **integration**: API integration tests against a Postgres 16 service.
+3. **ai-service**: pytest.
+4. **e2e** (after the three above): migrate and seed an isolated `fintest_e2e_test` database, build and start the AI service (mock provider), API and web app, run `qa:run --all` and Newman, then upload screenshots, traces, HTML/JUnit reports and logs as the `test-artifacts-<run id>` artifact. Any failed test fails the job.
+
+Secrets: `CI_JWT_SECRET`, `CI_SEED_USER_PASSWORD` and `CI_AI_SERVICE_TOKEN`. If they are not set, the job generates random masked values, so forks still work. CI never calls a real LLM.
+
+A manual dispatch can switch on one controlled fault to demonstrate that the pipeline fails on a regression (GitHub only offers manual dispatch once the workflow is on the default branch).
 
 ## Scripts
 
@@ -155,27 +270,44 @@ The integration setup rebuilds the test database schema on each run and refuses 
 | `npm run db:reset`                    | Roll back everything, migrate, seed                                       |
 | `npm run db:up` / `db:down`           | Start / stop the Postgres container                                       |
 
+## Environment variables
+
+All are documented in [`.env.example`](.env.example). The main groups:
+
+| Group       | Variables                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Database    | `DATABASE_URL`, `TEST_DATABASE_URL`, `POSTGRES_*`                                                                       |
+| API         | `API_PORT`, `JWT_SECRET`, `JWT_TTL_MINUTES`, `BCRYPT_ROUNDS`, `CORS_ORIGINS`, `AUTH_RATE_LIMIT_MAX`, `LOG_LEVEL`        |
+| Seed        | `SEED_USER_PASSWORD`                                                                                                    |
+| QA platform | `ALLOW_FAULT_INJECTION`, `ARTIFACTS_DIR`, `RUNNER_TIMEOUT_MS`                                                           |
+| Automation  | `E2E_BASE_URL`, `E2E_API_URL`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`, `E2E_QA_EMAIL`, `E2E_QA_PASSWORD`, `PW_WORKERS` |
+| AI          | `LLM_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL`, `AI_SERVICE_URL`, `AI_SERVICE_TOKEN`, `AI_SERVICE_TIMEOUT_MS`             |
+| Newman      | `NEWMAN_ADMIN_PASSWORD`, `NEWMAN_BASE_URL`                                                                              |
+
 ## Project layout
 
 ```
 apps/
   api/                      Express + TypeScript
-    migrations/             SQL migrations (node-pg-migrate)
-    src/config/             environment validation (fails fast)
-    src/db/                 pool, transactions, migration runner, seed
-    src/middleware/         request context, auth/RBAC, error handling
-    src/modules/los/
-      domain/               pure business rules: eligibility, EMI, schedule, dates
-      auth/                 register, login, JWT, users
-      applications/         validation schemas, repository, service
-      admin/                approve / reject / stats
-      repayments/           schedule view, idempotent simulated payments
-      los.routes.ts         REST routes
-    test/unit/              unit tests
-    test/integration/       HTTP + database tests
+    migrations/             SQL migrations: los-schema, qa-schema
+    src/modules/los/        demo loan app: domain rules, auth, applications, admin, repayments
+    src/modules/qa/         QA platform: test cases, executions, runs (runner + CLI), defects,
+                            ai (client for the AI service), reports, registry, admin, permissions, faults
+    test/unit/, test/integration/
   web/                      React + TypeScript + Tailwind (Vite)
-    src/lib/                API client, auth context, types, form schema
-    src/components/         UI kit, layout, eligibility, timeline, repayments
-    src/pages/              auth, applicant and admin pages
-docs/                       plan, API reference, screenshots
+    src/pages/              loan app pages, and pages/qa/ for the QA platform
+services/ai/                FastAPI + LangChain AI service and its pytest suite
+tests/automation/           Playwright suite (tests/api, tests/ui) tagged with registry keys
+postman/                    Collection, environments, generator and Newman runner
+.github/workflows/ci.yml    CI pipeline
+docs/                       documentation and screenshots
 ```
+
+## Known limitations
+
+- **No live LLM call was verified.** This development environment could not reach `api.groq.com` and had no Groq key, so the Groq path is covered by unit tests with a fake LLM, and the end-to-end flows were verified with the `mock` provider. Output quality from a real model is untested.
+- The mock provider produces simple, rule-shaped suggestions and analyses. The UI labels them as mock output.
+- Playwright runs Chromium only.
+- The runner executes one automated run at a time; starting another while one is active is refused (`409 RUN_IN_PROGRESS`).
+- A CI failure demonstration on GitHub (manual dispatch with a fault) needs the workflow on the default branch; failure detection was verified locally through the runner's and Newman's exit codes.
+- GitGuardian flagged the documented demo password `Demo@Pass123` in `.env.example` on the pull request. It is a placeholder for fictional seed users, not a real credential.

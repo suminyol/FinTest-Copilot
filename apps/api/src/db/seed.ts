@@ -19,6 +19,7 @@ import { createApplicationSchema } from '../modules/los/applications/schemas.js'
 import { approveApplication, rejectApplication } from '../modules/los/admin/admin.service.js';
 import { payInstallment } from '../modules/los/repayments/repayments.service.js';
 import type { AuthUser, Role } from '../modules/los/auth/types.js';
+import { QA_USERS, seedQa } from './seedQa.js';
 
 interface SeedUser {
   email: string;
@@ -185,6 +186,9 @@ export async function seed(
   for (const a of ADMINS) admins.push(await upsertUser(pool, a, passwordHash));
   const admin = admins[0]!;
   log(`admins: ${admins.map((a) => a.email).join(', ')}`);
+  const qaUsers = [];
+  for (const u of QA_USERS) qaUsers.push(await upsertUser(pool, u, passwordHash));
+  log(`QA users: ${qaUsers.map((u) => `${u.email} (${u.role})`).join(', ')}`);
 
   for (const applicant of APPLICANTS) {
     const user = await upsertUser(pool, applicant, passwordHash);
@@ -226,6 +230,7 @@ export async function seed(
       `applicant ${user.email}: ${app.referenceNo} -> ${outcome.kind} (eligibility ${app.eligibility.status})`,
     );
   }
+  await seedQa(pool, admin, qaUsers[0]!, log);
 }
 
 // CLI: tsx src/db/seed.ts
