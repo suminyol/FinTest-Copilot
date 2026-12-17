@@ -58,7 +58,10 @@ export function AiStatusBanner() {
   const s = status.data!;
   if (!s.enabled)
     return (
-      <Alert tone="warning">AI is not configured: AI_SERVICE_URL is not set on the API.</Alert>
+      <Alert tone="warning">
+        AI is not configured: the API needs both AI_SERVICE_URL and AI_SERVICE_TOKEN (the same token
+        the AI service uses). Set them in .env and restart the API.
+      </Alert>
     );
   if (!s.reachable)
     return <Alert tone="error">The AI service is not reachable. Start it and try again.</Alert>;
