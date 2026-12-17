@@ -37,7 +37,8 @@ const EnvSchema = z
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(60_000),
     /** Where the web app and API are reachable for Playwright runs started by the platform. */
     E2E_BASE_URL: z.url().default('http://localhost:5173'),
-    E2E_API_URL: z.url().default('http://localhost:4000'),
+    /** Defaults to http://localhost:<API_PORT>, so changing the port needs no second setting. */
+    E2E_API_URL: z.url().optional(),
     /** Seeded admin used by automated tests that need an admin session. */
     E2E_ADMIN_EMAIL: z.string().default('neha.kapoor@fintest.test'),
     SEED_USER_PASSWORD: z.string().default(''),
@@ -48,7 +49,11 @@ const EnvSchema = z
   .refine((env) => !(env.ALLOW_FAULT_INJECTION && env.NODE_ENV === 'production'), {
     message: 'ALLOW_FAULT_INJECTION must not be true when NODE_ENV=production',
     path: ['ALLOW_FAULT_INJECTION'],
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    E2E_API_URL: env.E2E_API_URL ?? `http://localhost:${env.API_PORT}`,
+  }));
 
 export type Env = z.infer<typeof EnvSchema>;
 

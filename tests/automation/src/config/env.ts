@@ -17,7 +17,8 @@ function required(name: string, fallback?: string): string {
 
 export const env = {
   baseUrl: process.env.E2E_BASE_URL || 'http://localhost:5173',
-  apiUrl: process.env.E2E_API_URL || 'http://localhost:4000',
+  /** Defaults to the API_PORT the API listens on (4000 when unset). */
+  apiUrl: process.env.E2E_API_URL || `http://localhost:${process.env.API_PORT || 4000}`,
   /** Seeded admin used where a test needs an admin decision. */
   adminEmail: process.env.E2E_ADMIN_EMAIL || 'neha.kapoor@fintest.test',
   get adminPassword() {

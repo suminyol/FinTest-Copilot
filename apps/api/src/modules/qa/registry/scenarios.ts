@@ -1,4 +1,4 @@
-import type pg from 'pg';
+import type { Queryable } from '../../../db/pool.js';
 
 /**
  * Allowlisted automation scenarios. Each key maps to exactly one hand-written
@@ -285,30 +285,36 @@ export function getScenario(key: string): Scenario | undefined {
 export const isSupportedScenario = (key: string) => getScenario(key) !== undefined;
 
 /** Upserts the registry into qa.automation_scenarios and deactivates removed keys. */
-export async function syncScenarios(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    for (const s of SCENARIOS) {
-      await client.query(
-        `INSERT INTO qa.automation_scenarios (key, title, description, feature, layer, spec_file, is_active, synced_at)
-         VALUES ($1,$2,$3,$4,$5,$6,true,now())
-         ON CONFLICT (key) DO UPDATE SET title=EXCLUDED.title, description=EXCLUDED.description,
-           feature=EXCLUDED.feature, layer=EXCLUDED.layer, spec_file=EXCLUDED.spec_file,
-           is_active=true, synced_at=now()`,
-        [s.key, s.title, s.description, s.feature, s.layer, s.specFile],
-      );
-    }
-    await client.query(
-      'UPDATE qa.automation_scenarios SET is_active = false WHERE NOT (key = ANY($1))',
-      [SCENARIOS.map((s) => s.key)],
-    );
-    await client.query('COMMIT');
-    return SCENARIOS.length;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+export async function syncScenarios(pool: Queryable): Promise<number> {
+  // One statement, so one network round trip: this matters on a remote database
+  // (for example a hosted Postgres reached over the internet), where a query per
+  // scenario made start-up and every integration test file pay ~30 round trips.
+  // A single statement is atomic, so no explicit transaction is needed. The two
+  // data-modifying parts touch disjoint rows: the upsert writes keys in the
+  // registry, the deactivation only keys that are not in it.
+  const rows = SCENARIOS.map((s) => ({
+    key: s.key,
+    title: s.title,
+    description: s.description,
+    feature: s.feature,
+    layer: s.layer,
+    spec_file: s.specFile,
+  }));
+  await pool.query(
+    `WITH input AS (
+       SELECT * FROM jsonb_to_recordset($1::jsonb)
+         AS x(key text, title text, description text, feature text, layer text, spec_file text)
+     ), upserted AS (
+       INSERT INTO qa.automation_scenarios (key, title, description, feature, layer, spec_file, is_active, synced_at)
+       SELECT key, title, description, feature, layer, spec_file, true, now() FROM input
+       ON CONFLICT (key) DO UPDATE SET title=EXCLUDED.title, description=EXCLUDED.description,
+         feature=EXCLUDED.feature, layer=EXCLUDED.layer, spec_file=EXCLUDED.spec_file,
+         is_active=true, synced_at=now()
+       RETURNING key
+     )
+     UPDATE qa.automation_scenarios SET is_active = false
+      WHERE is_active AND key NOT IN (SELECT key FROM input)`,
+    [JSON.stringify(rows)],
+  );
+  return SCENARIOS.length;
 }

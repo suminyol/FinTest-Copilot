@@ -52,4 +52,13 @@ describe('loadEnv', () => {
   it('reports every problem at once', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL[\s\S]*JWT_SECRET/);
   });
+
+  it('points Playwright at the API port unless E2E_API_URL is set', () => {
+    const base = { DATABASE_URL: validEnv.DATABASE_URL, JWT_SECRET: validEnv.JWT_SECRET };
+    expect(loadEnv(base).E2E_API_URL).toBe('http://localhost:4000');
+    expect(loadEnv({ ...base, API_PORT: '5000' }).E2E_API_URL).toBe('http://localhost:5000');
+    expect(
+      loadEnv({ ...base, API_PORT: '5000', E2E_API_URL: 'http://127.0.0.1:4100' }).E2E_API_URL,
+    ).toBe('http://127.0.0.1:4100');
+  });
 });

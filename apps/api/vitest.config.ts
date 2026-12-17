@@ -18,7 +18,13 @@ export default defineConfig({
           include: ['test/integration/**/*.test.ts'],
           globalSetup: ['test/integration/globalSetup.ts'],
           environment: 'node',
-          testTimeout: 15_000,
+          // Inline projects do not inherit root or CLI options such as
+          // --hookTimeout, so the timeouts must be set here. They are sized for a
+          // hosted database reached over the internet (a few hundred ms per round
+          // trip), where one test can need 10+ seconds; on a local database every
+          // test finishes in well under a second.
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
         },
       },
     ],

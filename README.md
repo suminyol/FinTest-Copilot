@@ -125,7 +125,7 @@ To show that the suite catches regressions, an admin can switch on one of three 
 ## Prerequisites
 
 - Node.js 22+ and npm 10+
-- PostgreSQL 16, either a local install or `docker compose`
+- PostgreSQL 16 or newer: a local install, `docker compose`, or a hosted database such as Supabase (see [Using a hosted database](#using-a-hosted-database-supabase))
 - Python 3.12+ for the AI service (optional: the rest works without it)
 
 ## Run it locally
@@ -226,25 +226,35 @@ npm run db:reset
 
 ## Testing
 
-| Command                                                                                         | What it does                                                                                                |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `npm test`                                                                                      | API unit + integration tests (Vitest, against `fintest_test`) and web unit tests                            |
-| `npm run test:unit -w @fintest/api`                                                             | API unit tests only (no database needed)                                                                    |
-| `npm run test:integration -w @fintest/api`                                                      | API integration tests                                                                                       |
-| `npm run test:e2e`                                                                              | Whole Playwright suite (API + UI) against a running app                                                     |
-| `npm run test:e2e:api` / `npm run test:e2e:ui`                                                  | Only the API or UI Playwright projects                                                                      |
-| `npm run qa:run -- --all`                                                                       | Run every approved automated case through the platform runner and store the results (exit 1 on any failure) |
-| `npm run qa:run -- --cases TC-0001,TC-0007`                                                     | Run selected cases                                                                                          |
-| `npm run test:newman`                                                                           | Postman collection via Newman against the dev environment                                                   |
-| `npm run test:newman:ci`                                                                        | Same, against the test environment                                                                          |
-| `cd services/ai && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest` | AI service tests (no network; the LLM is faked)                                                             |
-| `npm run typecheck` / `npm run lint` / `npm run format:check`                                   | Static checks                                                                                               |
+| Command                                                                                         | What it does                                                                                                   |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `npm test`                                                                                      | API unit + integration tests (Vitest, against `fintest_test`) and web unit tests. It does not start Playwright |
+| `npm run test:unit -w @fintest/api`                                                             | API unit tests only (no database needed)                                                                       |
+| `npm run test:integration -w @fintest/api`                                                      | API integration tests                                                                                          |
+| `npm run test:e2e`                                                                              | Whole Playwright suite (API + UI) against a running app, one worker unless `PW_WORKERS` is set                 |
+| `npm run test:e2e:api` / `npm run test:e2e:ui`                                                  | Only the API or UI Playwright projects                                                                         |
+| `npm run qa:run -- --all`                                                                       | Run every approved automated case through the platform runner and store the results (exit 1 on any failure)    |
+| `npm run qa:run -- --cases TC-0001,TC-0007`                                                     | Run selected cases                                                                                             |
+| `npm run test:newman`                                                                           | Postman collection via Newman against the dev environment                                                      |
+| `npm run test:newman:ci`                                                                        | Same, against the test environment                                                                             |
+| `cd services/ai && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest` | AI service tests (no network; the LLM is faked)                                                                |
+| `npm run typecheck` / `npm run lint` / `npm run format:check`                                   | Static checks                                                                                                  |
 
 The integration setup rebuilds the test database schema on each run and refuses to touch any database whose name does not end in `_test`. The runner refuses to start when `NODE_ENV=production`.
 
-Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSWORD`; the exported collection and environments contain no credentials. The collection is in [`postman/`](postman).
+Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSWORD` (the shell, or the repository `.env`); the exported collection and environments contain no credentials. If `API_PORT` is not 4000, the Playwright suite and `npm run test:newman` follow it; `E2E_API_URL` and `NEWMAN_BASE_URL` override that. The collection is in [`postman/`](postman).
 
 Details and the latest verified results are in [docs/API_TESTING.md](docs/API_TESTING.md).
+
+### Using a hosted database (Supabase)
+
+The app and the tests work with a hosted PostgreSQL such as Supabase; no code change is needed.
+
+- Use the **Session pooler** connection string (port 5432). The transaction pooler (6543) is not suitable: migrations take a session-level lock.
+- Keep TLS verification on. Trust the provider's certificate authority with `NODE_EXTRA_CA_CERTS=<path to the CA file>` or `?sslmode=verify-full&sslrootcert=<path>`. Writing `sslmode=verify-full` instead of `require` also avoids the `pg-connection-string` notice about `sslmode` aliases.
+- Create a **separate database whose name ends in `_test`** (for example `fintest_test`) for `TEST_DATABASE_URL`. The integration tests drop and recreate its schemas and refuse any other name.
+- Run `npm run db:probe -- --test` to see the round trip to the test database. Every query pays it, so integration tests are much slower than against a local database: measured with an added 300 ms round trip, the 128 integration tests took 17 minutes instead of 16 seconds (median 4.9 s per test, slowest 35 s) (see [docs/API_TESTING.md](docs/API_TESTING.md#running-against-a-hosted-database)). For frequent runs, a local PostgreSQL (for example inside WSL2) is far faster; use the hosted test database for occasional verification.
+- Some networks block outgoing PostgreSQL traffic (port 5432). If connections are refused while the provider's dashboard works, try another network.
 
 ## Continuous integration
 
@@ -261,14 +271,15 @@ A manual dispatch can switch on one controlled fault to demonstrate that the pip
 
 ## Scripts
 
-| Command                               | What it does                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------- |
-| `npm run dev:api` / `npm run dev:web` | API (port 4000) and web app (port 5173) with hot reload                   |
-| `npm run build`                       | Compile the API and build the web app                                     |
-| `npm run db:migrate` / `db:rollback`  | Apply all pending migrations / roll back the last one                     |
-| `npm run db:seed`                     | Load fictional demo data (idempotent; refuses when `NODE_ENV=production`) |
-| `npm run db:reset`                    | Roll back everything, migrate, seed                                       |
-| `npm run db:up` / `db:down`           | Start / stop the Postgres container                                       |
+| Command                               | What it does                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev:api` / `npm run dev:web` | API (port 4000) and web app (port 5173) with hot reload                                                                                      |
+| `npm run build`                       | Compile the API and build the web app                                                                                                        |
+| `npm run db:migrate` / `db:rollback`  | Apply all pending migrations / roll back the last one                                                                                        |
+| `npm run db:seed`                     | Load fictional demo data (idempotent; refuses when `NODE_ENV=production`)                                                                    |
+| `npm run db:reset`                    | Roll back everything, migrate, seed                                                                                                          |
+| `npm run db:probe` (`-- --test`)      | Read-only: database name, version, TLS, connect time and query round trip for `DATABASE_URL` (or `TEST_DATABASE_URL`). Prints no credentials |
+| `npm run db:up` / `db:down`           | Start / stop the Postgres container                                                                                                          |
 
 ## Environment variables
 
@@ -307,7 +318,8 @@ docs/                       documentation and screenshots
 
 - **No live LLM call was verified.** This development environment could not reach `api.groq.com` and had no Groq key, so the Groq path is covered by unit tests with a fake LLM, and the end-to-end flows were verified with the `mock` provider. Output quality from a real model is untested.
 - The mock provider produces simple, rule-shaped suggestions and analyses. The UI labels them as mock output.
-- Playwright runs Chromium only.
+- Playwright runs Chromium only. Each worker runs its own browser, and the default is one worker; on a laptop that also runs the dev servers, more workers can exhaust memory.
+- Integration tests against a distant hosted database are slow (seconds per test), because each test makes many sequential queries. They pass, but a local test database is recommended for routine runs.
 - The runner executes one automated run at a time; starting another while one is active is refused (`409 RUN_IN_PROGRESS`).
 - A CI failure demonstration on GitHub (manual dispatch with a fault) needs the workflow on the default branch; failure detection was verified locally through the runner's and Newman's exit codes.
 - GitGuardian flagged the documented demo password `Demo@Pass123` in `.env.example` on the pull request. It is a placeholder for fictional seed users, not a real credential.

@@ -17,7 +17,9 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   retries: 0,
   forbidOnly: !!process.env.CI,
-  workers: Number(process.env.PW_WORKERS || 2),
+  // One worker by default: each worker runs its own Chromium, and the suite shares
+  // one machine with the API, web and AI dev servers. CI sets PW_WORKERS=2.
+  workers: Number(process.env.PW_WORKERS || 1),
   outputDir: path.join(outputRoot, 'test-results'),
   reporter: [
     ['list'],
