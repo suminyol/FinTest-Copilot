@@ -11,6 +11,20 @@ import { ApplicationDetailPage } from './pages/applicant/ApplicationDetailPage';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { QaLayout, RequirePermission } from './components/qa/QaLayout';
+import { STAFF_ROLES } from './lib/types';
+import { QaOverviewPage } from './pages/qa/QaOverviewPage';
+import {
+  EditTestCasePage,
+  NewTestCasePage,
+  TestCaseDetailPage,
+  TestCasesPage,
+} from './pages/qa/TestCasesPage';
+import { ExecutionDetailPage, ExecutionsPage, RunDetailPage } from './pages/qa/ExecutionsPage';
+import { DefectDetailPage, DefectsPage } from './pages/qa/DefectsPage';
+import { AiGeneratorPage, GenerationReviewPage } from './pages/qa/AiGeneratorPage';
+import { ReportsPage } from './pages/qa/ReportsPage';
+import { SettingsPage } from './pages/qa/SettingsPage';
 
 function Home() {
   const { state } = useAuth();
@@ -81,6 +95,65 @@ export function App() {
             </RequireAuth>
           }
         />
+
+        <Route
+          path="qa"
+          element={
+            <RequireAuth role={STAFF_ROLES}>
+              <QaLayout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<QaOverviewPage />} />
+          <Route path="test-cases" element={<TestCasesPage />} />
+          <Route
+            path="test-cases/new"
+            element={
+              <RequirePermission perm="testcases:write">
+                <NewTestCasePage />
+              </RequirePermission>
+            }
+          />
+          <Route path="test-cases/:id" element={<TestCaseDetailPage />} />
+          <Route
+            path="test-cases/:id/edit"
+            element={
+              <RequirePermission perm="testcases:write">
+                <EditTestCasePage />
+              </RequirePermission>
+            }
+          />
+          <Route path="executions" element={<ExecutionsPage />} />
+          <Route path="executions/:id" element={<ExecutionDetailPage />} />
+          <Route path="runs/:id" element={<RunDetailPage />} />
+          <Route path="defects" element={<DefectsPage />} />
+          <Route path="defects/:id" element={<DefectDetailPage />} />
+          <Route
+            path="ai"
+            element={
+              <RequirePermission perm="ai:use">
+                <AiGeneratorPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="ai/:id"
+            element={
+              <RequirePermission perm="ai:use">
+                <GenerationReviewPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <RequirePermission perm="reports:read">
+                <ReportsPage />
+              </RequirePermission>
+            }
+          />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

@@ -26,6 +26,10 @@ test.describe('Authorization (UI)', () => {
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(shell.navAdmin).toHaveCount(0);
       await expect(page.getByTestId('admin-stats')).toHaveCount(0);
+      // The QA platform is staff-only as well.
+      await page.goto('/qa');
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByTestId('qa-content')).toHaveCount(0);
     },
   );
 

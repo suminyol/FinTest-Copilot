@@ -5,13 +5,21 @@ import type { Role } from '../lib/types';
 import { PageLoader } from './ui';
 
 /** Client-side guard for navigation only. The API enforces access on every request. */
-export function RequireAuth({ role, children }: { role?: Role; children: ReactNode }) {
+export function RequireAuth({
+  role,
+  children,
+}: {
+  role?: Role | readonly Role[];
+  children: ReactNode;
+}) {
   const { state } = useAuth();
   const location = useLocation();
   if (state.status === 'loading') return <PageLoader />;
   if (state.status === 'anonymous')
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (role && state.user.role !== role) return <Navigate to={homePathFor(state.user)} replace />;
+  const allowed = role === undefined ? null : typeof role === 'string' ? [role] : role;
+  if (allowed && !allowed.includes(state.user.role))
+    return <Navigate to={homePathFor(state.user)} replace />;
   return <>{children}</>;
 }
 

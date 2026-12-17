@@ -1,4 +1,5 @@
-export type Role = 'APPLICANT' | 'ADMIN';
+export type Role = 'APPLICANT' | 'ADMIN' | 'QA_ENGINEER' | 'VIEWER';
+export const STAFF_ROLES: readonly Role[] = ['ADMIN', 'QA_ENGINEER', 'VIEWER'];
 export type ApplicationStatus = 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'CLOSED';
 export type EligibilityStatus = 'ELIGIBLE' | 'NOT_ELIGIBLE';
 
