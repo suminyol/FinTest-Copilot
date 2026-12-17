@@ -73,6 +73,7 @@ CREATE TABLE qa.test_cases (
     status NOT IN ('APPROVED', 'REJECTED') OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
   )
 );
+ALTER SEQUENCE qa.test_case_code_seq OWNED BY qa.test_cases.code;
 CREATE INDEX test_cases_feature_idx ON qa.test_cases (feature);
 CREATE INDEX test_cases_status_idx ON qa.test_cases (status, updated_at DESC);
 CREATE INDEX test_cases_scenario_idx ON qa.test_cases (scenario_key) WHERE scenario_key IS NOT NULL;
@@ -109,6 +110,7 @@ CREATE TABLE qa.test_runs (
   finished_at     timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
+ALTER SEQUENCE qa.run_code_seq OWNED BY qa.test_runs.code;
 -- Only one automated run may be active at a time.
 CREATE UNIQUE INDEX test_runs_single_active_uq ON qa.test_runs ((true)) WHERE status IN ('PENDING', 'RUNNING');
 CREATE INDEX test_runs_created_idx ON qa.test_runs (created_at DESC);
@@ -147,6 +149,7 @@ CREATE TABLE qa.test_executions (
   ),
   CONSTRAINT executions_order_chk CHECK (finished_at IS NULL OR started_at IS NULL OR finished_at >= started_at)
 );
+ALTER SEQUENCE qa.execution_code_seq OWNED BY qa.test_executions.code;
 -- No duplicate execution of the same test case inside one run.
 CREATE UNIQUE INDEX test_executions_run_case_uq ON qa.test_executions (run_id, test_case_id) WHERE run_id IS NOT NULL;
 -- At most one in-flight manual execution per test case.
@@ -191,6 +194,7 @@ CREATE TABLE qa.defects (
   CONSTRAINT defects_assigned_chk CHECK (status <> 'ASSIGNED' OR assignee_id IS NOT NULL),
   CONSTRAINT defects_closed_chk CHECK ((status = 'CLOSED') = (closed_at IS NOT NULL))
 );
+ALTER SEQUENCE qa.defect_code_seq OWNED BY qa.defects.code;
 -- One active defect per test case: repeated failures link to it instead of creating duplicates.
 CREATE UNIQUE INDEX defects_one_active_per_case_uq ON qa.defects (test_case_id)
   WHERE test_case_id IS NOT NULL AND status <> 'CLOSED';

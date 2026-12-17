@@ -51,13 +51,8 @@ export function evaluateEligibility(
   const dti = Math.round((totalObligationPaise / incomePaise) * 10_000) / 10_000;
   const age = ageOn(input.dateOfBirth, asOf);
 
-  const {
-    minApplicantAge,
-    maxApplicantAge,
-    minMonthlyIncome,
-    minCreditScore,
-    maxDebtToIncomeRatio,
-  } = LOAN_RULES;
+  const { minApplicantAge, maxApplicantAge, minMonthlyIncome, maxDebtToIncomeRatio } = LOAN_RULES;
+  const minCreditScore = overrides.minCreditScore ?? LOAN_RULES.minCreditScore;
 
   const checks: EligibilityCheck[] = [
     {

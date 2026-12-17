@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeEach, inject } from 'vitest';
+import { afterAll, beforeAll, beforeEach, inject } from 'vitest';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createPool, poolHealth } from '../../src/db/pool.js';
 import { createTokenService } from '../../src/modules/los/auth/tokens.js';
+import { createFaultService } from '../../src/modules/qa/faults.js';
+import { syncScenarios } from '../../src/modules/qa/registry/scenarios.js';
 import { silentLogger } from '../helpers.js';
 import { validApplication } from '../fixtures.js';
 
@@ -16,10 +18,12 @@ export const PASSWORD = `T${randomBytes(9).toString('base64url')}9a`;
  * Builds an app wired to the real test database and empties all tables before
  * each test, so every test starts from a known state.
  */
-export function useIntegrationApp(opts: { authRateLimitMax?: number } = {}) {
+export function useIntegrationApp(opts: { authRateLimitMax?: number; allowFaults?: boolean } = {}) {
   const pool = createPool(inject('testDatabaseUrl'));
   const tokens = createTokenService(TEST_JWT_SECRET, 60);
   const clock = { now: new Date() };
+  // No cache, so a fault switched on by a test takes effect on the next request.
+  const faults = createFaultService(pool, opts.allowFaults ?? false, 0);
   const app = createApp({
     env: { CORS_ORIGINS: ['http://localhost:5173'] },
     logger: silentLogger,
@@ -30,11 +34,22 @@ export function useIntegrationApp(opts: { authRateLimitMax?: number } = {}) {
       bcryptRounds: 4,
       authRateLimitMax: opts.authRateLimitMax ?? 10_000,
       now: () => clock.now,
+      faults,
     },
+    qa: { pool, tokens, bcryptRounds: 4, faults },
+  });
+
+  beforeAll(async () => {
+    await syncScenarios(pool);
   });
 
   beforeEach(async () => {
     clock.now = new Date();
+    await pool.query(
+      `TRUNCATE qa.ai_defect_analyses, qa.defect_history, qa.defect_executions, qa.defects,
+         qa.execution_logs, qa.test_executions, qa.test_runs, qa.test_case_revisions, qa.test_cases,
+         qa.ai_generations, qa.settings RESTART IDENTITY CASCADE`,
+    );
     await pool.query(
       'TRUNCATE los.repayment_transactions, los.repayment_schedule, los.application_status_history, los.loan_applications, los.users RESTART IDENTITY CASCADE',
     );
@@ -57,17 +72,18 @@ export function useIntegrationApp(opts: { authRateLimitMax?: number } = {}) {
     };
   }
 
-  /** Admins cannot self-register, so tests insert one directly, then log in through the API. */
-  async function createAdmin() {
+  /** Staff cannot self-register, so tests insert one directly, then log in through the API. */
+  async function createStaff(role: 'ADMIN' | 'QA_ENGINEER' | 'VIEWER', name = `Test ${role}`) {
     counter += 1;
-    const email = `admin${counter}@example.test`;
+    const email = `${role.toLowerCase()}${counter}@example.test`;
     await pool.query(
-      `INSERT INTO los.users (email, full_name, password_hash, role) VALUES ($1, 'Test Admin', $2, 'ADMIN')`,
-      [email, await bcrypt.hash(PASSWORD, 4)],
+      `INSERT INTO los.users (email, full_name, password_hash, role) VALUES ($1, $2, $3, $4)`,
+      [email, name, await bcrypt.hash(PASSWORD, 4), role],
     );
     const res = await api().post('/api/los/auth/login').send({ email, password: PASSWORD });
     return { token: res.body.data.token as string, user: res.body.data.user as { id: string } };
   }
+  const createAdmin = () => createStaff('ADMIN', 'Test Admin');
 
   function submit(token: string, patch: Record<string, unknown> = {}) {
     return api()
@@ -101,6 +117,8 @@ export function useIntegrationApp(opts: { authRateLimitMax?: number } = {}) {
     api,
     registerApplicant,
     createAdmin,
+    createStaff,
+    faults,
     submit,
     approvedLoan,
     count,

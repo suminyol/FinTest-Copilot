@@ -8,6 +8,7 @@ import { requestContext } from './middleware/requestContext.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.js';
 import { losRouter, type LosDeps } from './modules/los/los.routes.js';
+import { qaRouter, type QaDeps } from './modules/qa/qa.routes.js';
 
 export interface AppDependencies {
   env: Pick<Env, 'CORS_ORIGINS'>;
@@ -15,9 +16,11 @@ export interface AppDependencies {
   db: DatabaseHealth;
   /** Loan Origination System dependencies. Omitted in tests that only need the HTTP shell. */
   los?: LosDeps;
+  /** QA platform dependencies. */
+  qa?: QaDeps;
 }
 
-export function createApp({ env, logger, db, los }: AppDependencies): Express {
+export function createApp({ env, logger, db, los, qa }: AppDependencies): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -33,6 +36,7 @@ export function createApp({ env, logger, db, los }: AppDependencies): Express {
 
   app.use(healthRouter(db));
   if (los) app.use('/api/los', losRouter(los));
+  if (qa) app.use('/api/qa', qaRouter(qa));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
