@@ -269,7 +269,7 @@ The app and the tests work with a hosted PostgreSQL such as Supabase; no code ch
 
 Secrets: `CI_JWT_SECRET`, `CI_SEED_USER_PASSWORD` and `CI_AI_SERVICE_TOKEN`. If they are not set, the job generates random masked values, so forks still work. CI never calls a real LLM.
 
-A manual dispatch can switch on one controlled fault to demonstrate that the pipeline fails on a regression (GitHub only offers manual dispatch once the workflow is on the default branch).
+A manual dispatch can switch on one controlled fault to demonstrate that the pipeline fails on a regression. Verified in [run 50132842085](https://github.com/suminyol/AutoTest/actions/runs/50132842085) with `ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE`: Playwright 29 passed and 1 failed (TC-0018, `LOAN-ELIG-002`: `credit score 649 must not be eligible`), Newman 2 of 101 assertions failed, the job failed, and the artifact with the failing trace was still uploaded.
 
 ## Scripts
 
@@ -323,5 +323,5 @@ docs/                       documentation and screenshots
 - Playwright runs Chromium only. Each worker runs its own browser, and the default is one worker; on a laptop that also runs the dev servers, more workers can exhaust memory.
 - Integration tests against a distant hosted database are slow (seconds per test), because each test makes many sequential queries. They pass, but a local test database is recommended for routine runs.
 - The runner executes one automated run at a time; starting another while one is active is refused (`409 RUN_IN_PROGRESS`).
-- A CI failure demonstration on GitHub (manual dispatch with a fault) needs the workflow on the default branch; failure detection was verified locally through the runner's and Newman's exit codes.
+
 - GitGuardian flagged the documented demo password `Demo@Pass123` in `.env.example` on the pull request. It is a placeholder for fictional seed users, not a real credential.
