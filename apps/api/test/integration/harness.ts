@@ -7,6 +7,7 @@ import { createPool, poolHealth } from '../../src/db/pool.js';
 import { createTokenService } from '../../src/modules/los/auth/tokens.js';
 import { createFaultService } from '../../src/modules/qa/faults.js';
 import { syncScenarios } from '../../src/modules/qa/registry/scenarios.js';
+import type { AiClient } from '../../src/modules/qa/ai/aiClient.js';
 import { silentLogger } from '../helpers.js';
 import { validApplication } from '../fixtures.js';
 
@@ -18,7 +19,9 @@ export const PASSWORD = `T${randomBytes(9).toString('base64url')}9a`;
  * Builds an app wired to the real test database and empties all tables before
  * each test, so every test starts from a known state.
  */
-export function useIntegrationApp(opts: { authRateLimitMax?: number; allowFaults?: boolean } = {}) {
+export function useIntegrationApp(
+  opts: { authRateLimitMax?: number; allowFaults?: boolean; ai?: AiClient } = {},
+) {
   const pool = createPool(inject('testDatabaseUrl'));
   const tokens = createTokenService(TEST_JWT_SECRET, 60);
   const clock = { now: new Date() };
@@ -36,7 +39,7 @@ export function useIntegrationApp(opts: { authRateLimitMax?: number; allowFaults
       now: () => clock.now,
       faults,
     },
-    qa: { pool, tokens, bcryptRounds: 4, faults },
+    qa: { pool, tokens, bcryptRounds: 4, faults, ai: opts.ai },
   });
 
   beforeAll(async () => {

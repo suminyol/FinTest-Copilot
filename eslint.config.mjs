@@ -13,6 +13,7 @@ export default tseslint.config(
       'artifacts/**',
       '**/playwright-report/**',
       '**/test-results/**',
+      '**/.venv/**',
     ],
   },
   js.configs.recommended,

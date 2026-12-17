@@ -6,6 +6,7 @@ import { createTokenService } from './modules/los/auth/tokens.js';
 import { createFaultService } from './modules/qa/faults.js';
 import { syncScenarios } from './modules/qa/registry/scenarios.js';
 import { createArtifactSigner } from './modules/qa/runs/artifacts.js';
+import { createAiClient } from './modules/qa/ai/aiClient.js';
 import { DEFAULT_ARTIFACTS_DIR } from './modules/qa/runs/paths.js';
 import { buildChildEnv, recoverStaleRuns } from './modules/qa/runs/runner.service.js';
 
@@ -70,7 +71,19 @@ async function main(): Promise<void> {
       now: () => new Date(),
       faults,
     },
-    qa: { pool, tokens, bcryptRounds: env.BCRYPT_ROUNDS, faults, runner, artifacts },
+    qa: {
+      pool,
+      tokens,
+      bcryptRounds: env.BCRYPT_ROUNDS,
+      faults,
+      runner,
+      artifacts,
+      ai: createAiClient({
+        baseUrl: env.AI_SERVICE_URL,
+        token: env.AI_SERVICE_TOKEN,
+        timeoutMs: env.AI_SERVICE_TIMEOUT_MS,
+      }),
+    },
   });
   const server = app.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV }, 'API listening');

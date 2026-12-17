@@ -35,6 +35,8 @@ import {
 import { noFaults, type FaultService } from './faults.js';
 import { permissionsFor, requirePermission } from './permissions.js';
 import type { ArtifactSigner } from './runs/artifacts.js';
+import type { AiClient } from './ai/aiClient.js';
+import { mountAiRoutes } from './ai/ai.routes.js';
 import { mountRunRoutes } from './runs/runs.routes.js';
 import type { RunnerDeps } from './runs/runner.service.js';
 import { buildExecutionReport } from './reports/executionReport.js';
@@ -63,6 +65,8 @@ export interface QaDeps {
   /** Automated execution. Without it, run endpoints are not mounted. */
   runner?: RunnerDeps;
   artifacts?: ArtifactSigner;
+  /** AI service client. Without it, AI endpoints are not mounted. */
+  ai?: AiClient;
   /** Extra routers (runner, AI) mounted after authentication. */
   extensions?: ((router: Router) => void)[];
 }
@@ -290,6 +294,7 @@ export function qaRouter(deps: QaDeps): Router {
   });
 
   if (deps.runner && deps.artifacts) mountRunRoutes(router, deps.runner, deps.artifacts);
+  if (deps.ai) mountAiRoutes(router, pool, deps.ai);
   for (const extend of deps.extensions ?? []) extend(router);
   return router;
 }
