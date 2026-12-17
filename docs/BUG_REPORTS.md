@@ -107,6 +107,28 @@ All environments were local development or CI with fictional data.
 
 **Actual:** the history read "assignee: — → b533aa4b-…", a raw user id. **Fix:** the query resolves assignee ids to names for every role, including viewers.
 
+### BUG-007 · Navigating during the session check signed the user out
+
+| Field               | Value                                                                  |
+| ------------------- | ---------------------------------------------------------------------- |
+| Severity / priority | High / High                                                            |
+| Component           | Web, `apps/web/src/lib/auth.tsx`                                       |
+| Found by            | RBAC-UI-002 failing against a hosted database (about 220 ms per query) |
+| Status              | Fixed                                                                  |
+
+**Steps:** sign in, then navigate to another page while the page-load session check (`GET /api/los/auth/me`) is still in flight. **Actual:** the browser aborts the request, and the app treated any failure of that check as an invalid session: it deleted the token and the next page showed the login screen. A network error or a 5xx had the same effect. Reproduced 5 out of 5 times at a simulated 220 ms round trip. **Fix:** only a 401 ends the session. Other failures keep the token and show a "Cannot reach the server" screen with a retry button. Covered by `apps/web/test/session.test.ts`; RBAC-UI-002 then passed 5 out of 5 times at the same latency.
+
+### BUG-008 · Approving a loan made one database query per instalment
+
+| Field               | Value                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| Severity / priority | Medium / Medium                                              |
+| Component           | API, `approveApplication` (`apps/api/src/modules/los/admin`) |
+| Found by            | LOAN-STATUS-001 timing out (10 s) against a hosted database  |
+| Status              | Fixed                                                        |
+
+**Actual:** the repayment schedule was inserted one row at a time, so a 36-month approval made about 42 sequential queries: 9.6 s at a simulated 220 ms round trip, longer for 60 months. **Fix:** the schedule is inserted with one statement in the same transaction: 1.8 s for 36 months at the same latency. A new integration test checks that every stored instalment equals the domain builder's output.
+
 ### Test-code bugs (not product defects)
 
 | ID       | Problem                                                                                                                                                 | Fix                                                                                     |

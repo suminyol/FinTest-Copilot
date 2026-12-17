@@ -59,23 +59,32 @@ export async function approveApplication(
       app.tenure_months,
       today,
     );
-    for (const row of schedule) {
-      await tx.query(
-        `INSERT INTO los.repayment_schedule
-           (application_id, installment_no, due_date, opening_balance, principal, interest, emi_amount, closing_balance)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [
-          id,
-          row.installmentNo,
-          row.dueDate,
-          row.openingBalance,
-          row.principal,
-          row.interest,
-          row.emiAmount,
-          row.closingBalance,
-        ],
-      );
-    }
+    // One statement for the whole schedule (one network round trip), instead of
+    // one INSERT per instalment: a 60-month loan made 60 sequential queries, which
+    // took many seconds against a hosted database. JSON numbers reach PostgreSQL as
+    // exact decimal text, so the numeric(12,2) columns store the same values.
+    await tx.query(
+      `INSERT INTO los.repayment_schedule
+         (application_id, installment_no, due_date, opening_balance, principal, interest, emi_amount, closing_balance)
+       SELECT $1, r.installment_no, r.due_date, r.opening_balance, r.principal, r.interest, r.emi_amount, r.closing_balance
+         FROM jsonb_to_recordset($2::jsonb) AS r(
+           installment_no integer, due_date date, opening_balance numeric, principal numeric,
+           interest numeric, emi_amount numeric, closing_balance numeric)`,
+      [
+        id,
+        JSON.stringify(
+          schedule.map((row) => ({
+            installment_no: row.installmentNo,
+            due_date: row.dueDate,
+            opening_balance: row.openingBalance,
+            principal: row.principal,
+            interest: row.interest,
+            emi_amount: row.emiAmount,
+            closing_balance: row.closingBalance,
+          })),
+        ),
+      ],
+    );
     await insertStatusHistory(tx, {
       applicationId: id,
       from: 'SUBMITTED',

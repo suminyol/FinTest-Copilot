@@ -9,11 +9,14 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, setUnauthorizedHandler, tokenStore } from './api';
+import { endsSession } from './session';
 import type { AuthResponse, User } from './types';
 
 type AuthState =
   | { status: 'loading'; user: null }
   | { status: 'anonymous'; user: null }
+  /** A token is stored but could not be checked (server unreachable or failing). */
+  | { status: 'unavailable'; user: null }
   | { status: 'authenticated'; user: User };
 
 interface AuthContextValue {
@@ -21,6 +24,8 @@ interface AuthContextValue {
   login(email: string, password: string): Promise<User>;
   register(fullName: string, email: string, password: string): Promise<User>;
   logout(): void;
+  /** Checks the stored token again after the session check could not complete. */
+  retry(): void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -41,13 +46,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(logout);
   }, [logout]);
 
-  // Validate a stored token on first load.
-  useEffect(() => {
+  // Validate a stored token. Only a 401 ends the session (the API client then
+  // calls logout); any other failure keeps the token and lets the user retry.
+  const validate = useCallback(() => {
     if (!tokenStore.get()) return;
+    setState({ status: 'loading', user: null });
     api<User>('/auth/me')
       .then((user) => setState({ status: 'authenticated', user }))
-      .catch(() => logout());
+      .catch((err: unknown) => {
+        if (endsSession(err)) logout();
+        else if (tokenStore.get()) setState({ status: 'unavailable', user: null });
+      });
   }, [logout]);
+
+  useEffect(validate, [validate]);
 
   const accept = useCallback((res: AuthResponse) => {
     tokenStore.set(res.token);
@@ -70,8 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         ),
       logout,
+      retry: validate,
     }),
-    [state, accept, logout],
+    [state, accept, logout, validate],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

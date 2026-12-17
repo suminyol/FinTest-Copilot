@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { todayUtc } from '../../src/modules/los/domain/dates.js';
+import { buildRepaymentSchedule } from '../../src/modules/los/domain/emi.js';
+import { toPaise } from '../../src/modules/los/domain/money.js';
 import { ineligibleApplication } from '../fixtures.js';
 import { bearer, useIntegrationApp } from './harness.js';
 
@@ -90,6 +93,51 @@ describe('approve', () => {
     const results = await Promise.all([approve(id, admin.token), approve(id, admin.token)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await t.count('los.repayment_schedule')).toBe(24);
+  });
+
+  it('stores exactly the schedule the domain builder computes, for every instalment', async () => {
+    const { admin, id } = await submitted({ tenureMonths: 36 });
+    await approve(id, admin.token, { note: 'Schedule check' }).expect(200);
+
+    const app = (
+      await t.pool.query<{ loan_amount: string; annual_interest_rate: string }>(
+        'SELECT loan_amount, annual_interest_rate FROM los.loan_applications WHERE id = $1',
+        [id],
+      )
+    ).rows[0]!;
+    const expected = buildRepaymentSchedule(
+      toPaise(app.loan_amount),
+      Number(app.annual_interest_rate),
+      36,
+      todayUtc(t.clock.now),
+    );
+    const { rows } = await t.pool.query(
+      `SELECT installment_no, due_date::text, opening_balance::float8, principal::float8,
+              interest::float8, emi_amount::float8, closing_balance::float8, status, paid_at
+         FROM los.repayment_schedule WHERE application_id = $1 ORDER BY installment_no`,
+      [id],
+    );
+    expect(rows).toEqual(
+      expected.map((r) => ({
+        installment_no: r.installmentNo,
+        due_date: r.dueDate,
+        opening_balance: r.openingBalance,
+        principal: r.principal,
+        interest: r.interest,
+        emi_amount: r.emiAmount,
+        closing_balance: r.closingBalance,
+        status: 'DUE',
+        paid_at: null,
+      })),
+    );
+    const history = await t.pool.query(
+      `SELECT from_status, to_status, note FROM los.application_status_history
+        WHERE application_id = $1 AND to_status = 'APPROVED'`,
+      [id],
+    );
+    expect(history.rows).toEqual([
+      { from_status: 'SUBMITTED', to_status: 'APPROVED', note: 'Schedule check' },
+    ]);
   });
 
   it('returns 404 for an unknown application', async () => {
