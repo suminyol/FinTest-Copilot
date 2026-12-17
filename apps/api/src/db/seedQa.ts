@@ -433,26 +433,40 @@ export const QA_USERS = [
   { email: 'rahul.bose@fintest.test', fullName: 'Rahul Bose', role: 'VIEWER' as const },
 ];
 
+/**
+ * Seeds the QA catalogue. Safe to run again: it adds only the seeded cases that
+ * are missing (matched by title among MANUAL cases), so a first run that was
+ * interrupted (for example by a dropped connection to a hosted database) is
+ * completed on the next run. Cases saved from AI suggestions, edits and
+ * execution history are never touched.
+ */
 export async function seedQa(
   pool: pg.Pool,
   admin: AuthUser,
   engineer: AuthUser,
   log: (msg: string) => void,
-) {
+): Promise<{ total: number; created: number; approved: number }> {
   const synced = await syncScenarios(pool);
   log(`automation registry: ${synced} scenarios synced`);
-  const existing = await pool.query('SELECT 1 FROM qa.test_cases LIMIT 1');
-  if (existing.rowCount) {
-    log('test cases: already present, skipped');
-    return;
+
+  const { rows } = await pool.query<{ title: string }>(
+    `SELECT title FROM qa.test_cases WHERE source = 'MANUAL'`,
+  );
+  const present = new Set(rows.map((r) => r.title));
+  const titleOf = (c: SeedCase) => c.title ?? getScenario(c.scenarioKey!)!.title;
+  const missing = CASES.filter((c) => !present.has(titleOf(c)));
+  if (missing.length === 0) {
+    log(`test cases: all ${CASES.length} seeded cases present, nothing to add`);
+    return { total: CASES.length, created: 0, approved: 0 };
   }
+
   let approved = 0;
-  for (const c of CASES) {
+  for (const c of missing) {
     const scenario = c.scenarioKey ? getScenario(c.scenarioKey) : undefined;
     if (c.scenarioKey && !scenario)
       throw new Error(`Seed references unknown scenario ${c.scenarioKey}`);
     const tc = await createTestCase(pool, engineer, {
-      title: c.title ?? scenario!.title,
+      title: titleOf(c),
       description: scenario?.description ?? '',
       feature: c.feature ?? scenario!.feature,
       objective: c.objective ?? `Verify: ${scenario!.description}`,
@@ -473,5 +487,11 @@ export async function seedQa(
       await rejectTestCase(pool, admin, tc.id, 'Duplicates the loan amount validation cases.');
     }
   }
-  log(`test cases: ${CASES.length} created (${approved} approved); no executions seeded`);
+  const already = CASES.length - missing.length;
+  log(
+    `test cases: ${missing.length} created (${approved} approved)` +
+      (already ? `, ${already} already present` : '') +
+      '; no executions seeded',
+  );
+  return { total: CASES.length, created: missing.length, approved };
 }

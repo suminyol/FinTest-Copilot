@@ -1,6 +1,6 @@
 # Test cases
 
-This catalogue lists the **37 test cases seeded** by `npm run db:seed` (`apps/api/src/db/seedQa.ts`). It is generated from the database, so it matches what the QA platform shows on a fresh install.
+This catalogue lists the **37 test cases seeded** by `npm run db:seed` (`apps/api/src/db/seedQa.ts`). It is generated from the database, so it matches what the QA platform shows on a fresh install. Running the seed again adds only seeded cases that are missing (for example after an interrupted first run); cases added that way get the next free codes, so their TC numbers can differ from this list. Search by scenario key instead.
 
 - **30** approved cases map to an allowlisted Playwright scenario and can run automatically.
 - **5** approved cases are **Manual only**: no scenario covers them, so a tester runs them and records the result.
