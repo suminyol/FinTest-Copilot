@@ -1,0 +1,40 @@
+{
+  "name": "fintest-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered testing platform for a simulated Loan Origination Management System",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @fintest/api",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate -w @fintest/api",
+    "db:rollback": "npm run db:rollback -w @fintest/api",
+    "db:seed": "npm run db:seed -w @fintest/api",
+    "db:reset": "npm run db:reset -w @fintest/api",
+    "dev:web": "npm run dev -w @fintest/web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
