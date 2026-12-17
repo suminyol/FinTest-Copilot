@@ -34,6 +34,9 @@ import {
 } from './executions/executions.service.js';
 import { noFaults, type FaultService } from './faults.js';
 import { permissionsFor, requirePermission } from './permissions.js';
+import type { ArtifactSigner } from './runs/artifacts.js';
+import { mountRunRoutes } from './runs/runs.routes.js';
+import type { RunnerDeps } from './runs/runner.service.js';
 import { buildExecutionReport } from './reports/executionReport.js';
 import { executionPdf, summaryPdf } from './reports/pdf.js';
 import { executionsCsv, executionsForExport, getSummary } from './reports/reports.service.js';
@@ -57,6 +60,9 @@ export interface QaDeps {
   tokens: TokenService;
   bcryptRounds: number;
   faults?: FaultService;
+  /** Automated execution. Without it, run endpoints are not mounted. */
+  runner?: RunnerDeps;
+  artifacts?: ArtifactSigner;
   /** Extra routers (runner, AI) mounted after authentication. */
   extensions?: ((router: Router) => void)[];
 }
@@ -177,7 +183,10 @@ export function qaRouter(deps: QaDeps): Router {
     res.status(201).json({ data: await startManualExecution(pool, currentUser(req), testCaseId) });
   });
   router.get('/executions/:id', async (req, res) => {
-    res.json({ data: await getExecution(pool, id(req)) });
+    const execution = await getExecution(pool, id(req));
+    const artifactBaseUrl =
+      deps.artifacts && execution.runCode ? deps.artifacts.baseUrl(execution.runCode) : null;
+    res.json({ data: { ...execution, artifactBaseUrl } });
   });
   router.post('/executions/:id/result', requirePermission('executions:run'), async (req, res) => {
     const input = s.recordManualResultSchema.parse(req.body);
@@ -280,6 +289,7 @@ export function qaRouter(deps: QaDeps): Router {
     res.json({ data: await setFaults(pool, faults, currentUser(req), active) });
   });
 
+  if (deps.runner && deps.artifacts) mountRunRoutes(router, deps.runner, deps.artifacts);
   for (const extend of deps.extensions ?? []) extend(router);
   return router;
 }

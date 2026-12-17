@@ -5,6 +5,9 @@ import { createApp } from './app.js';
 import { createTokenService } from './modules/los/auth/tokens.js';
 import { createFaultService } from './modules/qa/faults.js';
 import { syncScenarios } from './modules/qa/registry/scenarios.js';
+import { createArtifactSigner } from './modules/qa/runs/artifacts.js';
+import { DEFAULT_ARTIFACTS_DIR } from './modules/qa/runs/paths.js';
+import { buildChildEnv, recoverStaleRuns } from './modules/qa/runs/runner.service.js';
 
 async function main(): Promise<void> {
   let env;
@@ -34,6 +37,27 @@ async function main(): Promise<void> {
     logger.error({ err }, 'Could not sync the automation registry (are migrations applied?)');
   }
 
+  const recovered = await recoverStaleRuns(pool).catch(() => 0);
+  if (recovered) logger.warn({ recovered }, 'Marked interrupted automated runs as ERROR');
+
+  const artifactsDir = env.ARTIFACTS_DIR || DEFAULT_ARTIFACTS_DIR;
+  const artifacts = createArtifactSigner(env.JWT_SECRET, artifactsDir);
+  const runner = {
+    pool,
+    logger,
+    faults,
+    config: {
+      artifactsDir,
+      timeoutMs: env.RUNNER_TIMEOUT_MS,
+      environment: `${env.NODE_ENV} (${env.E2E_BASE_URL})`,
+      childEnv: buildChildEnv(process.env, {
+        E2E_BASE_URL: env.E2E_BASE_URL,
+        E2E_API_URL: env.E2E_API_URL,
+        E2E_ADMIN_EMAIL: env.E2E_ADMIN_EMAIL,
+      }),
+    },
+  };
+
   const app = createApp({
     env,
     logger,
@@ -46,7 +70,7 @@ async function main(): Promise<void> {
       now: () => new Date(),
       faults,
     },
-    qa: { pool, tokens, bcryptRounds: env.BCRYPT_ROUNDS, faults },
+    qa: { pool, tokens, bcryptRounds: env.BCRYPT_ROUNDS, faults, runner, artifacts },
   });
   const server = app.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV }, 'API listening');

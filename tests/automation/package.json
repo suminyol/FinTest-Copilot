@@ -1,0 +1,19 @@
+{
+  "name": "@fintest/automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Allowlisted Playwright UI and API scenarios for the FinTest loan system",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --project=ui",
+    "test:api": "playwright test --project=api",
+    "report": "playwright show-report ../../artifacts/playwright/html",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "typescript": "~6.0.3"
+  }
+}

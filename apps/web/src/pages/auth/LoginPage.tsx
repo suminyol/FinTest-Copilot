@@ -11,11 +11,18 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const missing = {
+      email: email.trim() ? undefined : 'Email is required',
+      password: password ? undefined : 'Password is required',
+    };
+    setFieldErrors(missing);
+    if (missing.email || missing.password) return;
     setSubmitting(true);
     try {
       const user = await login(email, password);
@@ -48,6 +55,7 @@ export function LoginPage() {
             autoComplete="email"
             required
             value={email}
+            error={fieldErrors.email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <TextField
@@ -57,6 +65,7 @@ export function LoginPage() {
             autoComplete="current-password"
             required
             value={password}
+            error={fieldErrors.password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <Button type="submit" className="w-full" loading={submitting} data-testid="login-submit">

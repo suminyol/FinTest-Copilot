@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.js';
 import { losRouter, type LosDeps } from './modules/los/los.routes.js';
 import { qaRouter, type QaDeps } from './modules/qa/qa.routes.js';
+import { artifactsRouter } from './modules/qa/runs/artifacts.js';
 
 export interface AppDependencies {
   env: Pick<Env, 'CORS_ORIGINS'>;
@@ -37,6 +38,7 @@ export function createApp({ env, logger, db, los, qa }: AppDependencies): Expres
   app.use(healthRouter(db));
   if (los) app.use('/api/los', losRouter(los));
   if (qa) app.use('/api/qa', qaRouter(qa));
+  if (qa?.artifacts) app.use('/api/artifacts', artifactsRouter(qa.artifacts));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
