@@ -49,6 +49,21 @@ What changed and why:
 
 If the probe reports a round trip well above 400 ms, the slowest tests approach the 60 s limit; use a local PostgreSQL for the test database instead.
 
+### Measured on a hosted database (Supabase, Windows)
+
+These results were produced by the project owner on their own machine and reported from the console output: Windows 11, Node.js 24.18, Supabase PostgreSQL 17.12 (eu-west-1, Session pooler, TLS 1.3 with certificate verification), a separate `fintest_test` database for the integration tests.
+
+| Check                                     | Result                                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run db:probe -- --test`              | `fintest_test`, TLS 1.3, connect 2 180 ms, query round trip median 205 ms (min 197, max 308)                                                                  |
+| `npm test`, API (unit + integration)      | 21 files, **278 passed** in 733 s. Slowest file `qaDefects.test.ts` (180 s); slowest test "walks the full lifecycle and records history" (30.0 s, limit 60 s) |
+| `npm test`, web                           | 2 files, **22 passed**                                                                                                                                        |
+| `npm run test:e2e` (Playwright, 1 worker) | **30 passed**, after the fixes listed in [BUG_REPORTS.md](BUG_REPORTS.md#found-while-running-on-windows-with-supabase)                                        |
+| `npm run test:newman`                     | 38 requests, **101 assertions, 0 failed**, 34.5 s; average response 826 ms                                                                                    |
+| AI service `pytest`                       | **20 passed** (before the Groq error-detail tests were added; the suite now has 25)                                                                           |
+
+The 733 s integration run agrees with the simulation above: about 1 024 s at 300 ms per round trip scales to roughly 700 s at 205 ms.
+
 ## 2. Playwright API scenarios
 
 ```bash

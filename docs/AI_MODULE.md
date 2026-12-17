@@ -105,6 +105,12 @@ The UI shows these as errors. Failed generations stay visible in the generation 
 
 ## Limitations
 
-- **No live LLM call was made during development.** The development environment's network policy blocks `api.groq.com` and no Groq key was available. The Groq path (`GroqClient`) is implemented and unit-tested with a fake client, but has not been exercised against the real API. Before relying on it, set `GROQ_API_KEY` and `LLM_PROVIDER=groq` and try a generation.
+- **Live Groq was verified once, for test generation only.** The development container could not reach `api.groq.com`, so the Groq path was first covered only by unit tests with a fake client. The project owner then ran a generation on their own machine with `GROQ_MODEL=openai/gpt-oss-120b`. It succeeded with 8 suggestions for the "amount and tenure validation" requirements:
+  - every suggestion traced to the correct acceptance criteria and business rules;
+  - the 4 scenario links (LOAN-VALID-001, LOAN-VALID-002, LOAN-VALID-004 twice) were all correct;
+  - the 3 "accept at the boundary" cases were left manual-only, although LOAN-API-001 and LOAN-API-002 cover them (a reviewer can link them when saving);
+  - no rule absent from the input was added.
+- An earlier attempt with the default `llama-3.3-70b-versatile` was rejected by Groq with HTTP 400. The service did not keep Groq's reason at that time; it now reports Groq's code and message. If that model is retired, set `GROQ_MODEL` to a current model.
+- **Defect analysis has been verified with the mock provider only**, not against Groq.
 - Output quality from a real model will vary. The guardrails stop invented requirement ids and malformed output, but a person still has to judge whether a suggestion is correct. That is why everything starts as a draft.
 - Prompt injection inside requirement text can influence the wording of suggestions. It cannot cause code execution or automatic changes, because the output is data validated against a closed schema and nothing is acted on without review.
