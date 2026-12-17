@@ -2,6 +2,7 @@ import { ConfigError, loadEnv } from './config/env.js';
 import { createLogger } from './lib/logger.js';
 import { createPool, poolHealth } from './db/pool.js';
 import { createApp } from './app.js';
+import { createTokenService } from './modules/los/auth/tokens.js';
 
 function main(): void {
   let env;
@@ -19,7 +20,18 @@ function main(): void {
   const pool = createPool(env.DATABASE_URL);
   pool.on('error', (err) => logger.error({ err }, 'Idle database client error'));
 
-  const app = createApp({ env, logger, db: poolHealth(pool) });
+  const app = createApp({
+    env,
+    logger,
+    db: poolHealth(pool),
+    los: {
+      pool,
+      tokens: createTokenService(env.JWT_SECRET, env.JWT_TTL_MINUTES),
+      bcryptRounds: env.BCRYPT_ROUNDS,
+      authRateLimitMax: env.AUTH_RATE_LIMIT_MAX,
+      now: () => new Date(),
+    },
+  });
   const server = app.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV }, 'API listening');
   });

@@ -18,6 +18,10 @@ const EnvSchema = z.object({
     .pipe(z.array(z.url()).min(1)),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// URL' }),
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  JWT_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(120),
+  BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+  /** Max login/register attempts per IP per 15 minutes. */
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(20),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

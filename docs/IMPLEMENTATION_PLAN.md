@@ -1,6 +1,6 @@
 # FinTest Copilot — Implementation Plan
 
-> Status: **Phase 1 complete.** Phases 2–13 planned.
+> Status: **Phases 1–4 complete** (scaffolding + demo loan application). Phases 5–13 planned.
 > Date: 2026-12-17
 
 ---
@@ -126,16 +126,34 @@ Migrations: `node-pg-migrate` with plain SQL up/down. Seeds: idempotent scripts 
 
 ## 4. Loan business rules (deterministic, fictional)
 
-| Rule                             | Value                                                 |
-| -------------------------------- | ----------------------------------------------------- |
-| Applicant age at application     | 21–60 inclusive                                       |
-| Minimum monthly income           | 25,000                                                |
-| Minimum (simulated) credit score | 650 (range 300–900)                                   |
-| Max debt-to-income incl. new EMI | 50%                                                   |
-| Loan amount                      | 50,000 – 5,000,000 (per-product caps)                 |
-| Tenure                           | 6 – 84 months                                         |
-| EMI                              | standard reducing-balance formula, rounded to 2 dp    |
-| Applicant may have at most       | 1 application in `SUBMITTED`/`UNDER_REVIEW` at a time |
+Updated to the rules specified for the demo loan app. Full detail: [API.md](API.md#business-rules).
+
+| Rule                             | Value                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| Loan amount                      | INR 10,000 – 1,000,000 (whole rupees) — out of range is a validation error |
+| Tenure                           | 6 – 60 months — out of range is a validation error                         |
+| Mandatory fields                 | All applicant personal and financial fields; blank text rejected           |
+| Applicant age at application     | 21–60 inclusive (eligibility rule)                                         |
+| Minimum monthly income           | 25,000 (eligibility rule)                                                  |
+| Minimum (simulated) credit score | 650, range 300–900 (eligibility rule)                                      |
+| Max debt-to-income incl. new EMI | 50% (eligibility rule)                                                     |
+| Interest rate                    | By credit score band: 10.5% / 11.5% / 13% / 14.5% / 18%                    |
+| EMI                              | Reducing-balance formula, integer paise, final instalment absorbs rounding |
+| Pending applications             | At most 1 `SUBMITTED` per applicant                                        |
+| Approvals                        | Admin only; `NOT_ELIGIBLE` cannot be approved                              |
+| Repayments                       | Owner only, in order, full instalment, idempotent via `Idempotency-Key`    |
+
+These boundaries are exactly what the boundary tests target.
+
+-------------------------------- | ----------------------------------------------------- |
+| Applicant age at application | 21–60 inclusive |
+| Minimum monthly income | 25,000 |
+| Minimum (simulated) credit score | 650 (range 300–900) |
+| Max debt-to-income incl. new EMI | 50% |
+| Loan amount | 50,000 – 5,000,000 (per-product caps) |
+| Tenure | 6 – 84 months |
+| EMI | standard reducing-balance formula, rounded to 2 dp |
+| Applicant may have at most | 1 application in `SUBMITTED`/`UNDER_REVIEW` at a time |
 
 These boundaries are exactly what the boundary tests target.
 
@@ -151,6 +169,8 @@ Each phase ends with: **files created · commands to run · how to test · what 
 - `docker-compose.yml` (Postgres 16), `.env.example`, config loader that fails fast on missing/invalid env.
 - Express skeleton with `/health`, central error handler, request-id logging (pino), helmet, CORS.
 - **Verify:** `npm run lint`, `npm run typecheck`, health-check integration test.
+
+> **Phases 2–4 were delivered together** as the demo loan application. Deviations from the original outline: the `qa` schema moves to Phase 6 (it is not needed until then); application data is snapshotted on `loan_applications` instead of a separate `applicant_profiles` table; status set is `SUBMITTED/APPROVED/REJECTED/CLOSED`; fault injection moves to Phase 5 with the automation suite.
 
 ### Phase 2 — Database: migrations & seed data
 
@@ -254,5 +274,5 @@ Each phase ends with: **files created · commands to run · how to test · what 
 
 1. Backend language: **TypeScript** vs plain JavaScript.
 2. Groq model: **`llama-3.3-70b-versatile`** (configurable via `GROQ_MODEL`).
-3. Auth tokens: **JWT access token in memory + httpOnly refresh cookie** vs simple bearer token only.
+3. Auth tokens: **decided — bearer JWT (2h) kept in sessionStorage**, no cookies (so no CSRF surface). A refresh-token flow was judged unnecessary for a demo system.
 4. Location: **repository `suminyol/AutoTest`**, work on feature branches; nothing pushed unless you ask.
