@@ -23,14 +23,14 @@ a Postman/Newman API suite, and two AI helpers: a test case generator and a defe
 
 ## Status
 
-| Phase | Scope                                                              | State                                                                                                                |
-| ----- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done                                                                                                                 |
-| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done                                                                                                                 |
-| 5     | QA schema, test case management, executions, defects, RBAC         | Done                                                                                                                 |
-| 6     | Playwright framework, automation registry, runner                  | Done                                                                                                                 |
-| 7     | AI service: test generation and defect analysis                    | Done (generation verified live on Groq; analysis with the mock provider only; see [Limitations](#known-limitations)) |
-| 8     | QA dashboard, reports (CSV/PDF), Postman/Newman, GitHub Actions    | Done                                                                                                                 |
+| Phase | Scope                                                              | State                                                                                              |
+| ----- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done                                                                                               |
+| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done                                                                                               |
+| 5     | QA schema, test case management, executions, defects, RBAC         | Done                                                                                               |
+| 6     | Playwright framework, automation registry, runner                  | Done                                                                                               |
+| 7     | AI service: test generation and defect analysis                    | Done (generation and defect analysis verified live on Groq; see [Limitations](#known-limitations)) |
+| 8     | QA dashboard, reports (CSV/PDF), Postman/Newman, GitHub Actions    | Done                                                                                               |
 
 ## Architecture
 
@@ -318,7 +318,7 @@ docs/                       documentation and screenshots
 
 ## Known limitations
 
-- **Live Groq is only partly verified.** Test generation ran successfully against Groq (`openai/gpt-oss-120b`) on the project owner's machine; defect analysis was verified with the `mock` provider only. See [docs/AI_MODULE.md](docs/AI_MODULE.md#limitations).
+- **Live Groq was verified by hand, not in CI.** Test generation (`openai/gpt-oss-120b`) and defect analysis ran successfully against Groq on the project owner's machine. CI and the automated tests use the `mock` provider or a fake LLM, so a Groq-side change (for example a retired model) is only noticed when someone uses the AI pages. See [docs/AI_MODULE.md](docs/AI_MODULE.md#limitations).
 - The mock provider produces simple, rule-shaped suggestions and analyses. The UI labels them as mock output.
 - Playwright runs Chromium only. Each worker runs its own browser, and the default is one worker; on a laptop that also runs the dev servers, more workers can exhaust memory.
 - Integration tests against a distant hosted database are slow (seconds per test), because each test makes many sequential queries. They pass, but a local test database is recommended for routine runs.

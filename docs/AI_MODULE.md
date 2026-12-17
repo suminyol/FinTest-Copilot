@@ -111,6 +111,7 @@ The UI shows these as errors. Failed generations stay visible in the generation 
   - the 3 "accept at the boundary" cases were left manual-only, although LOAN-API-001 and LOAN-API-002 cover them (a reviewer can link them when saving);
   - no rule absent from the input was added.
 - An earlier attempt with the default `llama-3.3-70b-versatile` was rejected by Groq with HTTP 400. The service did not keep Groq's reason at that time; it now reports Groq's code and message. If that model is retired, set `GROQ_MODEL` to a current model.
-- **Defect analysis has been verified with the mock provider only**, not against Groq.
+- **Defect analysis** was later run against live Groq by the project owner, who reported that it worked. The output of that run is not recorded here.
+- CI and the automated tests never call Groq (they use the mock provider or a fake LLM), so a change on Groq's side is only noticed when someone uses the AI pages.
 - Output quality from a real model will vary. The guardrails stop invented requirement ids and malformed output, but a person still has to judge whether a suggestion is correct. That is why everything starts as a draft.
 - Prompt injection inside requirement text can influence the wording of suggestions. It cannot cause code execution or automatic changes, because the output is data validated against a closed schema and nothing is acted on without review.
