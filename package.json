@@ -30,7 +30,9 @@
     "test:e2e": "npm test -w @fintest/automation",
     "test:e2e:api": "npm run test:api -w @fintest/automation",
     "test:e2e:ui": "npm run test:ui -w @fintest/automation",
-    "qa:run": "npm run qa:run -w @fintest/api --"
+    "qa:run": "npm run qa:run -w @fintest/api --",
+    "test:newman": "node postman/run-newman.mjs dev",
+    "test:newman:ci": "node postman/run-newman.mjs test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
