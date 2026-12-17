@@ -60,5 +60,9 @@ describe('loadEnv', () => {
     expect(
       loadEnv({ ...base, API_PORT: '5000', E2E_API_URL: 'http://127.0.0.1:4100' }).E2E_API_URL,
     ).toBe('http://127.0.0.1:4100');
+    // An empty value (E2E_API_URL= in .env) counts as unset.
+    expect(loadEnv({ ...base, API_PORT: '5000', E2E_API_URL: '' }).E2E_API_URL).toBe(
+      'http://localhost:5000',
+    );
   });
 });

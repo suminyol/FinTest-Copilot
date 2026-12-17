@@ -38,7 +38,7 @@ const EnvSchema = z
     /** Where the web app and API are reachable for Playwright runs started by the platform. */
     E2E_BASE_URL: z.url().default('http://localhost:5173'),
     /** Defaults to http://localhost:<API_PORT>, so changing the port needs no second setting. */
-    E2E_API_URL: z.url().optional(),
+    E2E_API_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
     /** Seeded admin used by automated tests that need an admin session. */
     E2E_ADMIN_EMAIL: z.string().default('neha.kapoor@fintest.test'),
     SEED_USER_PASSWORD: z.string().default(''),
