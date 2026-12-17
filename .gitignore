@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# environment — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# test run outputs
+artifacts/
+test-results/
+playwright-report/
+blob-report/
+
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log
