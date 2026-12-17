@@ -9,6 +9,7 @@ import {
   createApplicationSchema,
   eligibilityInputSchema,
   listApplicationsQuerySchema,
+  updateApplicationSchema,
   uuidParamSchema,
 } from './applications/schemas.js';
 import {
@@ -17,10 +18,12 @@ import {
   getHistoryFor,
   listApplicationsFor,
   previewEligibility,
+  updateApplication,
 } from './applications/applications.service.js';
 import { loginSchema, registerSchema } from './auth/auth.schemas.js';
 import { login, register } from './auth/auth.service.js';
 import type { TokenService } from './auth/tokens.js';
+import type { FaultService } from '../qa/faults.js';
 import { LOAN_RULES, INTEREST_RATE_BANDS } from './domain/rules.js';
 import { idempotencyKeySchema, repaymentBodySchema } from './repayments/repayments.schemas.js';
 import { getRepayments, payInstallment } from './repayments/repayments.service.js';
@@ -31,6 +34,7 @@ export interface LosDeps {
   bcryptRounds: number;
   authRateLimitMax: number;
   now: () => Date;
+  faults?: FaultService;
 }
 
 const idParam = (req: Request) => uuidParamSchema.parse(req.params).id;
@@ -38,7 +42,7 @@ const idParam = (req: Request) => uuidParamSchema.parse(req.params).id;
 export function losRouter(deps: LosDeps): Router {
   const router = Router();
   const authDeps = { pool: deps.pool, tokens: deps.tokens, bcryptRounds: deps.bcryptRounds };
-  const svc = { pool: deps.pool, now: deps.now };
+  const svc = { pool: deps.pool, now: deps.now, faults: deps.faults };
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -71,8 +75,8 @@ export function losRouter(deps: LosDeps): Router {
     res.json({ data: currentUser(req) });
   });
 
-  router.post('/eligibility/check', (req, res) => {
-    res.json({ data: previewEligibility(svc, eligibilityInputSchema.parse(req.body)) });
+  router.post('/eligibility/check', async (req, res) => {
+    res.json({ data: await previewEligibility(svc, eligibilityInputSchema.parse(req.body)) });
   });
 
   router.get('/applications', async (req, res) => {
@@ -88,6 +92,11 @@ export function losRouter(deps: LosDeps): Router {
 
   router.get('/applications/:id', async (req, res) => {
     res.json({ data: await getApplicationFor(svc, currentUser(req), idParam(req)) });
+  });
+
+  router.patch('/applications/:id', requireRole('APPLICANT'), async (req, res) => {
+    const patch = updateApplicationSchema.parse(req.body);
+    res.json({ data: await updateApplication(svc, currentUser(req), idParam(req), patch) });
   });
 
   router.get('/applications/:id/history', async (req, res) => {

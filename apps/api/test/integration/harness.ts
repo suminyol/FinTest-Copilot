@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeEach, inject } from 'vitest';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
@@ -7,8 +8,9 @@ import { createTokenService } from '../../src/modules/los/auth/tokens.js';
 import { silentLogger } from '../helpers.js';
 import { validApplication } from '../fixtures.js';
 
-export const TEST_JWT_SECRET = 'integration-test-secret-'.padEnd(40, 'x');
-export const PASSWORD = 'Passw0rd!';
+// Generated per run: no credential-like literals live in the repository.
+export const TEST_JWT_SECRET = randomBytes(32).toString('hex');
+export const PASSWORD = `T${randomBytes(9).toString('base64url')}9a`;
 
 /**
  * Builds an app wired to the real test database and empties all tables before

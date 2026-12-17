@@ -5,6 +5,7 @@ import { AppError } from '../../../lib/errors.js';
 import type { AuthUser } from '../auth/types.js';
 import { getApplicationFor } from '../applications/applications.service.js';
 import { insertStatusHistory, lockApplication } from '../applications/applications.repository.js';
+import { noFaults, type FaultService } from '../../qa/faults.js';
 
 interface ScheduleRow {
   id: string;
@@ -120,13 +121,14 @@ export interface RepaymentOutcome {
  *  4. Unique constraints on installment_id and (paid_by, idempotency_key) are the final backstop.
  */
 export async function payInstallment(
-  deps: { pool: pg.Pool },
+  deps: { pool: pg.Pool; faults?: FaultService },
   user: AuthUser,
   applicationId: string,
   installmentNo: number,
   idempotencyKey: string,
 ): Promise<RepaymentOutcome> {
   const hash = requestHash(applicationId, installmentNo);
+  const replayDisabled = await (deps.faults ?? noFaults).isActive('REPAYMENT_IDEMPOTENCY_DISABLED');
   try {
     return await withTransaction(deps.pool, async (tx) => {
       const app = await lockApplication(tx, applicationId);
@@ -138,7 +140,7 @@ export async function payInstallment(
         `${TXN_SELECT} WHERE t.paid_by = $1 AND t.idempotency_key = $2`,
         [user.id, idempotencyKey],
       );
-      if (previous[0]) {
+      if (previous[0] && !replayDisabled) {
         if (previous[0].request_hash !== hash) {
           throw new AppError(
             422,
