@@ -69,7 +69,7 @@ def test_health_reports_configuration_without_secrets(client):
 
 
 def test_unconfigured_llm_returns_503():
-    settings = Settings(GROQ_API_KEY="", AI_SERVICE_TOKEN="t" * 20, _env_file=None)
+    settings = Settings(LLM_PROVIDER="groq", GROQ_API_KEY="", AI_SERVICE_TOKEN="t" * 20, _env_file=None)
     main.app.dependency_overrides[get_settings] = lambda: settings
     try:
         assert default_client_factory(settings) is None
@@ -82,7 +82,7 @@ def test_unconfigured_llm_returns_503():
 
 
 def test_service_refuses_calls_when_no_token_configured():
-    settings = Settings(GROQ_API_KEY="", AI_SERVICE_TOKEN="", _env_file=None)
+    settings = Settings(LLM_PROVIDER="groq", GROQ_API_KEY="", AI_SERVICE_TOKEN="", _env_file=None)
     main.app.dependency_overrides[get_settings] = lambda: settings
     try:
         with TestClient(main.app) as c:

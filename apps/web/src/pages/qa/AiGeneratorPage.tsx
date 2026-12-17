@@ -283,6 +283,9 @@ export function GenerationReviewPage() {
     <QueryState query={gen}>
       {(g) => {
         const out = g.output;
+        // Suggestions already saved (in this or an earlier visit) link to their test case.
+        const savedByTitle = new Map(g.savedTestCases.map((t) => [t.title, t.id]));
+        const savedId = (c: GeneratedCase) => saved[c.ref] ?? savedByTitle.get(c.title);
         return (
           <>
             <PageHeader
@@ -376,9 +379,9 @@ export function GenerationReviewPage() {
                         )}
                       </td>
                       <td className={td}>
-                        {saved[c.ref] ? (
+                        {savedId(c) ? (
                           <Link
-                            to={`/qa/test-cases/${saved[c.ref]}`}
+                            to={`/qa/test-cases/${savedId(c)}`}
                             className="text-sm text-emerald-700"
                           >
                             Saved ✓

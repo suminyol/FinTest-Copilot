@@ -38,7 +38,7 @@ def fake() -> FakeLLM:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(GROQ_API_KEY="", AI_SERVICE_TOKEN=TOKEN, _env_file=None)
+    return Settings(LLM_PROVIDER="groq", GROQ_API_KEY="", AI_SERVICE_TOKEN=TOKEN, _env_file=None)
 
 
 @pytest.fixture

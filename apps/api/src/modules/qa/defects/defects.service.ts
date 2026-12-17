@@ -131,9 +131,14 @@ export async function getDefect(pool: pg.Pool, id: string) {
   if (!defect) throw notFound();
   const [history, executions] = await Promise.all([
     pool.query(
-      `SELECT h.id, h.action, h.field, h.from_value AS "fromValue", h.to_value AS "toValue", h.note,
+      `SELECT h.id, h.action, h.field,
+              -- Assignee changes store user ids; show names instead.
+              coalesce(fu.full_name, h.from_value) AS "fromValue",
+              coalesce(tu.full_name, h.to_value) AS "toValue", h.note,
               h.changed_at AS "changedAt", json_build_object('id', u.id, 'fullName', u.full_name) AS "changedBy"
          FROM qa.defect_history h JOIN los.users u ON u.id = h.changed_by
+         LEFT JOIN los.users fu ON h.field = 'assignee' AND fu.id::text = h.from_value
+         LEFT JOIN los.users tu ON h.field = 'assignee' AND tu.id::text = h.to_value
         WHERE h.defect_id = $1 ORDER BY h.id`,
       [id],
     ),
