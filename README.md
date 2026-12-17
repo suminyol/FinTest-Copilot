@@ -242,7 +242,7 @@ npm run db:reset
 
 The integration setup rebuilds the test database schema on each run and refuses to touch any database whose name does not end in `_test`. The runner refuses to start when `NODE_ENV=production`.
 
-Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSWORD` (the shell, or the repository `.env`); the exported collection and environments contain no credentials. If `API_PORT` is not 4000, the Playwright suite and `npm run test:newman` follow it; `E2E_API_URL` and `NEWMAN_BASE_URL` override that. The collection is in [`postman/`](postman).
+Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSWORD` (the shell, or the repository `.env`); the exported collection and environments contain no credentials. If `API_PORT` is not 4000, the web dev server's `/api` proxy, the Playwright suite and `npm run test:newman` all follow it (restart `npm run dev:web` after changing it); `VITE_API_PROXY_TARGET`, `E2E_API_URL` and `NEWMAN_BASE_URL` override that. The collection is in [`postman/`](postman).
 
 Details and the latest verified results are in [docs/API_TESTING.md](docs/API_TESTING.md).
 
