@@ -105,12 +105,19 @@ The UI shows these as errors. Failed generations stay visible in the generation 
 
 ## Limitations
 
-- **Live Groq was verified once, for test generation only.** The development container could not reach `api.groq.com`, so the Groq path was first covered only by unit tests with a fake client. The project owner then ran a generation on their own machine with `GROQ_MODEL=openai/gpt-oss-120b`. It succeeded with 8 suggestions for the "amount and tenure validation" requirements:
+- **Live Groq was verified by hand for both features, not in CI.** The development container could not reach `api.groq.com`, so the Groq path was first covered only by unit tests with a fake client. The project owner then ran a generation on their own machine with `GROQ_MODEL=openai/gpt-oss-120b`. It succeeded with 8 suggestions for the "amount and tenure validation" requirements:
   - every suggestion traced to the correct acceptance criteria and business rules;
   - the 4 scenario links (LOAN-VALID-001, LOAN-VALID-002, LOAN-VALID-004 twice) were all correct;
   - the 3 "accept at the boundary" cases were left manual-only, although LOAN-API-001 and LOAN-API-002 cover them (a reviewer can link them when saving);
   - no rule absent from the input was added.
 - An earlier attempt with the default `llama-3.3-70b-versatile` was rejected by Groq with HTTP 400. The service did not keep Groq's reason at that time; it now reports Groq's code and message. If that model is retired, set `GROQ_MODEL` to a current model.
-- **Defect analysis has been verified with the mock provider only**, not against Groq.
+- **Defect analysis** was then run against live Groq (`openai/gpt-oss-120b`) by the project owner, on the defect logged from the controlled-fault demo (TC-0021, `LOAN-ELIG-002`, execution EXE-00022, `credit score 649 must not be eligible`). It succeeded, and the reported output was:
+  - a correct summary: 649 was expected to be NOT_ELIGIBLE but the API returned ELIGIBLE;
+  - four possible root causes. The second, "minimum credit score set incorrectly (649 instead of 650)", is exactly how the fault is built (`minCreditScore: LOAN_RULES.minCreditScore - 1` in `applications.service.ts`). The first, an off-by-one comparison, has the same effect;
+  - debugging steps that lead to the comparison and threshold first, then manual 649/650 requests;
+  - suggested severity Critical, matching the defect;
+  - a note that no HTTP status was available in the evidence, reported as an input warning rather than guessed;
+  - the defect's status was not changed by the analysis.
+- CI and the automated tests never call Groq (they use the mock provider or a fake LLM), so a change on Groq's side is only noticed when someone uses the AI pages.
 - Output quality from a real model will vary. The guardrails stop invented requirement ids and malformed output, but a person still has to judge whether a suggestion is correct. That is why everything starts as a draft.
 - Prompt injection inside requirement text can influence the wording of suggestions. It cannot cause code execution or automatic changes, because the output is data validated against a closed schema and nothing is acted on without review.
