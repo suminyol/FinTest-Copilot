@@ -23,14 +23,14 @@ a Postman/Newman API suite, and two AI helpers: a test case generator and a defe
 
 ## Status
 
-| Phase | Scope                                                              | State                                                                              |
-| ----- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done                                                                               |
-| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done                                                                               |
-| 5     | QA schema, test case management, executions, defects, RBAC         | Done                                                                               |
-| 6     | Playwright framework, automation registry, runner                  | Done                                                                               |
-| 7     | AI service: test generation and defect analysis                    | Done (verified with the mock provider only; see [Limitations](#known-limitations)) |
-| 8     | QA dashboard, reports (CSV/PDF), Postman/Newman, GitHub Actions    | Done                                                                               |
+| Phase | Scope                                                              | State                                                                                                                |
+| ----- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1     | Monorepo scaffolding, tooling, Express skeleton                    | Done                                                                                                                 |
+| 2–4   | **Demo loan application**: database, REST API, React UI, seed data | Done                                                                                                                 |
+| 5     | QA schema, test case management, executions, defects, RBAC         | Done                                                                                                                 |
+| 6     | Playwright framework, automation registry, runner                  | Done                                                                                                                 |
+| 7     | AI service: test generation and defect analysis                    | Done (generation verified live on Groq; analysis with the mock provider only; see [Limitations](#known-limitations)) |
+| 8     | QA dashboard, reports (CSV/PDF), Postman/Newman, GitHub Actions    | Done                                                                                                                 |
 
 ## Architecture
 
@@ -246,6 +246,8 @@ Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSW
 
 Details and the latest verified results are in [docs/API_TESTING.md](docs/API_TESTING.md).
 
+**Measured on Windows 11 with Supabase** (205 ms per query): API 278 passed in 733 s, web 22, Playwright 30, Newman 101 assertions, AI service 20; the controlled-fault demo was completed through to a closed defect. Full figures in [docs/API_TESTING.md](docs/API_TESTING.md#measured-on-a-hosted-database-supabase-windows).
+
 ### Using a hosted database (Supabase)
 
 The app and the tests work with a hosted PostgreSQL such as Supabase; no code change is needed.
@@ -253,7 +255,7 @@ The app and the tests work with a hosted PostgreSQL such as Supabase; no code ch
 - Use the **Session pooler** connection string (port 5432). The transaction pooler (6543) is not suitable: migrations take a session-level lock.
 - Keep TLS verification on. Trust the provider's certificate authority with `NODE_EXTRA_CA_CERTS=<path to the CA file>` or `?sslmode=verify-full&sslrootcert=<path>`. Writing `sslmode=verify-full` instead of `require` also avoids the `pg-connection-string` notice about `sslmode` aliases.
 - Create a **separate database whose name ends in `_test`** (for example `fintest_test`) for `TEST_DATABASE_URL`. The integration tests drop and recreate its schemas and refuse any other name.
-- Run `npm run db:probe -- --test` to see the round trip to the test database. Every query pays it, so integration tests are much slower than against a local database: measured with an added 300 ms round trip, the 128 integration tests took 17 minutes instead of 16 seconds (median 4.9 s per test, slowest 35 s) (see [docs/API_TESTING.md](docs/API_TESTING.md#running-against-a-hosted-database)). For frequent runs, a local PostgreSQL (for example inside WSL2) is far faster; use the hosted test database for occasional verification.
+- Run `npm run db:probe -- --test` to see the round trip to the test database. Every query pays it, so integration tests are much slower than against a local database: measured with an added 300 ms round trip, the 128 integration tests took 17 minutes instead of 16 seconds (median 4.9 s per test, slowest 35 s). On a real Supabase database at 205 ms the API suite took 733 s (see [docs/API_TESTING.md](docs/API_TESTING.md#running-against-a-hosted-database)). For frequent runs, a local PostgreSQL (for example inside WSL2) is far faster; use the hosted test database for occasional verification.
 - Some networks block outgoing PostgreSQL traffic (port 5432). If connections are refused while the provider's dashboard works, try another network.
 
 ## Continuous integration
@@ -316,7 +318,7 @@ docs/                       documentation and screenshots
 
 ## Known limitations
 
-- **No live LLM call was verified.** This development environment could not reach `api.groq.com` and had no Groq key, so the Groq path is covered by unit tests with a fake LLM, and the end-to-end flows were verified with the `mock` provider. Output quality from a real model is untested.
+- **Live Groq is only partly verified.** Test generation ran successfully against Groq (`openai/gpt-oss-120b`) on the project owner's machine; defect analysis was verified with the `mock` provider only. See [docs/AI_MODULE.md](docs/AI_MODULE.md#limitations).
 - The mock provider produces simple, rule-shaped suggestions and analyses. The UI labels them as mock output.
 - Playwright runs Chromium only. Each worker runs its own browser, and the default is one worker; on a laptop that also runs the dev servers, more workers can exhaust memory.
 - Integration tests against a distant hosted database are slow (seconds per test), because each test makes many sequential queries. They pass, but a local test database is recommended for routine runs.
