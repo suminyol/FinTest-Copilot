@@ -6,10 +6,36 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new AppError(404, 'ROUTE_NOT_FOUND', `No route for ${req.method} ${req.path}`));
 };
 
-interface BodyParserError extends Error {
+/** Shape of errors from body-parser / http-errors. */
+interface HttpLikeError extends Error {
   type?: string;
   status?: number;
+  expose?: boolean;
 }
+
+/** body-parser error types mapped to stable API error codes. */
+const BODY_PARSER_ERRORS: Record<string, { status: number; code: string; message: string }> = {
+  'entity.parse.failed': {
+    status: 400,
+    code: 'INVALID_JSON',
+    message: 'Request body is not valid JSON',
+  },
+  'entity.too.large': {
+    status: 413,
+    code: 'PAYLOAD_TOO_LARGE',
+    message: 'Request body is too large',
+  },
+  'charset.unsupported': {
+    status: 415,
+    code: 'UNSUPPORTED_CHARSET',
+    message: 'Request body charset is not supported',
+  },
+  'encoding.unsupported': {
+    status: 415,
+    code: 'UNSUPPORTED_ENCODING',
+    message: 'Request Content-Encoding is not supported',
+  },
+};
 
 function toAppError(err: unknown): AppError | null {
   if (err instanceof AppError) return err;
@@ -21,12 +47,17 @@ function toAppError(err: unknown): AppError | null {
       err.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
     );
   }
-  const bodyErr = err as BodyParserError;
-  if (bodyErr?.type === 'entity.parse.failed') {
-    return new AppError(400, 'INVALID_JSON', 'Request body is not valid JSON');
-  }
-  if (bodyErr?.type === 'entity.too.large') {
-    return new AppError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
+  const httpErr = err as HttpLikeError;
+  const mapped = httpErr?.type ? BODY_PARSER_ERRORS[httpErr.type] : undefined;
+  if (mapped) return new AppError(mapped.status, mapped.code, mapped.message);
+  // Other client errors that their creator explicitly marked safe to expose.
+  if (
+    httpErr?.expose === true &&
+    typeof httpErr.status === 'number' &&
+    httpErr.status >= 400 &&
+    httpErr.status < 500
+  ) {
+    return new AppError(httpErr.status, 'CLIENT_ERROR', httpErr.message);
   }
   return null;
 }

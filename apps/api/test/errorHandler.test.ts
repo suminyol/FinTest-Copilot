@@ -40,6 +40,23 @@ describe('errorHandler', () => {
     expect(res.body.error.details[0].path).toBe('amount');
   });
 
+  it('passes through other exposed 4xx http errors as BAD_REQUEST-style client errors', async () => {
+    const err = Object.assign(new Error('Range not satisfiable'), { status: 416, expose: true });
+    const res = await request(appThrowing(err)).get('/boom');
+    expect(res.status).toBe(416);
+    expect(res.body.error).toMatchObject({
+      code: 'CLIENT_ERROR',
+      message: 'Range not satisfiable',
+    });
+  });
+
+  it('does not trust a status on errors that are not marked exposable', async () => {
+    const err = Object.assign(new Error('internal detail'), { status: 404 });
+    const res = await request(appThrowing(err)).get('/boom');
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL_ERROR');
+  });
+
   it('hides internal details of unexpected errors (async handler)', async () => {
     const res = await request(appThrowing(new Error('db password is hunter2'))).get('/boom');
     expect(res.status).toBe(500);

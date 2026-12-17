@@ -81,6 +81,27 @@ describe('error envelope', () => {
   });
 });
 
+describe('client errors raised by the body parser', () => {
+  it('returns 415 UNSUPPORTED_CHARSET for an unknown charset', async () => {
+    const res = await request(appWith())
+      .post('/health')
+      .set('Content-Type', 'application/json; charset=klingon')
+      .send('{}');
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe('UNSUPPORTED_CHARSET');
+  });
+
+  it('returns 415 UNSUPPORTED_ENCODING for an unknown Content-Encoding', async () => {
+    const res = await request(appWith())
+      .post('/health')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'bogus')
+      .send('{}');
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe('UNSUPPORTED_ENCODING');
+  });
+});
+
 describe('security headers and CORS', () => {
   it('sets helmet headers and hides X-Powered-By', async () => {
     const res = await request(appWith()).get('/health');
