@@ -333,6 +333,7 @@ docs/                       documentation and screenshots
 - The mock provider produces simple, rule-shaped suggestions and analyses. The UI labels them as mock output.
 - Playwright runs Chromium only. Each worker runs its own browser, and the default is one worker; on a laptop that also runs the dev servers, more workers can exhaust memory.
 - Integration tests against a distant hosted database are slow (seconds per test), because each test makes many sequential queries. They pass, but a local test database is recommended for routine runs.
+- In the Playwright HTML report opened from the QA platform, **View Trace** does not open: the trace viewer needs a service worker, which browsers disable in the sandbox the report runs in for security. Download the trace from the execution page and run `npx playwright show-trace <file>`.
 - The runner executes one automated run at a time; starting another while one is active is refused (`409 RUN_IN_PROGRESS`).
 
 - GitGuardian flagged the documented demo password `Demo@Pass123` in `.env.example` on the pull request. It is a placeholder for fictional seed users, not a real credential.
