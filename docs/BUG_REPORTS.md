@@ -133,15 +133,15 @@ All environments were local development or CI with fictional data.
 
 Running the project on a Windows laptop against a hosted Supabase database (about 205 ms per query) exposed problems that a local database never showed. Each was reproduced in the development container (with a proxy adding the same latency where it mattered), fixed with a test, and merged.
 
-| Problem                                                                                                   | Effect                                                               | Fix                                                                                                        |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Registry sync made ~33 sequential queries; integration timeouts could not be raised from the command line | Every integration file failed in setup (`Hook timed out in 10000ms`) | One-statement sync; timeouts set in the Vitest project ([#3](https://github.com/suminyol/AutoTest/pull/3)) |
-| `.env.example` pinned `E2E_API_URL` to port 4000                                                          | Playwright ignored `API_PORT=5000`                                   | Follows `API_PORT` unless set ([#4](https://github.com/suminyol/AutoTest/pull/4))                          |
-| The web dev server ignored `.env` and proxied `/api` to port 4000                                         | 15 UI tests failed with HTTP 502                                     | Proxy follows `API_PORT` ([#5](https://github.com/suminyol/AutoTest/pull/5))                               |
-| BUG-007 and BUG-008 above                                                                                 | RBAC-UI-002 and LOAN-STATUS-001 failed                               | ([#6](https://github.com/suminyol/AutoTest/pull/6))                                                        |
-| The "AI is not configured" banner named only `AI_SERVICE_URL`                                             | A missing `AI_SERVICE_TOKEN` looked like a URL problem               | Banner names both ([#7](https://github.com/suminyol/AutoTest/pull/7))                                      |
-| A Groq rejection showed only `BadRequestError`                                                            | The cause of an HTTP 400 could not be diagnosed                      | Groq's code and message are reported ([#8](https://github.com/suminyol/AutoTest/pull/8))                   |
-| The seed skipped the whole QA catalogue if any case existed                                               | A first seed interrupted after 5 of 37 cases was never completed     | The seed adds missing cases ([#9](https://github.com/suminyol/AutoTest/pull/9))                            |
+| Problem                                                                                                   | Effect                                                               | Fix                                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Registry sync made ~33 sequential queries; integration timeouts could not be raised from the command line | Every integration file failed in setup (`Hook timed out in 10000ms`) | One-statement sync; timeouts set in the Vitest project ([#3](https://github.com/suminyol/FinTest-Copilot/pull/3)) |
+| `.env.example` pinned `E2E_API_URL` to port 4000                                                          | Playwright ignored `API_PORT=5000`                                   | Follows `API_PORT` unless set ([#4](https://github.com/suminyol/FinTest-Copilot/pull/4))                          |
+| The web dev server ignored `.env` and proxied `/api` to port 4000                                         | 15 UI tests failed with HTTP 502                                     | Proxy follows `API_PORT` ([#5](https://github.com/suminyol/FinTest-Copilot/pull/5))                               |
+| BUG-007 and BUG-008 above                                                                                 | RBAC-UI-002 and LOAN-STATUS-001 failed                               | ([#6](https://github.com/suminyol/FinTest-Copilot/pull/6))                                                        |
+| The "AI is not configured" banner named only `AI_SERVICE_URL`                                             | A missing `AI_SERVICE_TOKEN` looked like a URL problem               | Banner names both ([#7](https://github.com/suminyol/FinTest-Copilot/pull/7))                                      |
+| A Groq rejection showed only `BadRequestError`                                                            | The cause of an HTTP 400 could not be diagnosed                      | Groq's code and message are reported ([#8](https://github.com/suminyol/FinTest-Copilot/pull/8))                   |
+| The seed skipped the whole QA catalogue if any case existed                                               | A first seed interrupted after 5 of 37 cases was never completed     | The seed adds missing cases ([#9](https://github.com/suminyol/FinTest-Copilot/pull/9))                            |
 
 Not product defects, but recorded because they cost time: the regular Wi-Fi network blocked outgoing port 5432 (a mobile hotspot worked); the Supabase certificate authority had to be trusted (`sslrootcert` in the connection string); and a small fixed Windows page file caused out-of-memory crashes in Node and Chromium (`Zone Allocation failed`, `ERR_INSUFFICIENT_RESOURCES`) until it was set to system-managed.
 
@@ -155,7 +155,7 @@ Not product defects, but recorded because they cost time: the regular Wi-Fi netw
 
 ### Security scan note (not a defect)
 
-GitGuardian flagged two items on pull request suminyol/AutoTest#1:
+GitGuardian flagged two items on pull request suminyol/FinTest-Copilot#1:
 
 - `docker-compose.yml` uses `${POSTGRES_PASSWORD}` interpolation. That is a reference to an environment variable, not a secret, so the finding is a false positive.
 - A literal password in the test harness. It was replaced with per-run random values.

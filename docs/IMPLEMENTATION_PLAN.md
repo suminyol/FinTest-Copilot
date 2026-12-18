@@ -275,4 +275,4 @@ Each phase ends with: **files created · commands to run · how to test · what 
 1. Backend language: **TypeScript** vs plain JavaScript.
 2. Groq model: **`llama-3.3-70b-versatile`** (configurable via `GROQ_MODEL`).
 3. Auth tokens: **decided — bearer JWT (2h) kept in sessionStorage**, no cookies (so no CSRF surface). A refresh-token flow was judged unnecessary for a demo system.
-4. Location: **repository `suminyol/AutoTest`**, work on feature branches; nothing pushed unless you ask.
+4. Location: **repository `suminyol/AutoTest`** (since renamed to `suminyol/FinTest-Copilot`), work on feature branches; nothing pushed unless you ask.
