@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, qaApi } from '../../lib/api';
 import { useMeta } from '../../lib/qa';
 import type { Priority, Scenario, TestCase, TestType } from '../../lib/qaTypes';
+import { groupScenarioOptions } from '../../lib/scenarioOptions';
 import { Alert, Button, SelectField, TextField } from '../../components/ui';
 import { TextArea } from '../../components/qa/QaUi';
 
@@ -126,9 +127,8 @@ export function TestCaseForm({
     }
   }
 
-  const scenarioOptions = (scenarios.data ?? []).filter(
-    (s) => !values.feature || s.feature === values.feature || s.key === values.scenarioKey,
-  );
+  // Every allowlisted scenario stays selectable; the test case's own feature is listed first.
+  const scenarioGroups = groupScenarioOptions(scenarios.data ?? [], values.feature);
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate data-testid="test-case-form">
@@ -246,12 +246,29 @@ export function TestCaseForm({
               className="mt-1 block w-full rounded-lg border-0 px-3 py-2 text-sm shadow-sm ring-1 ring-slate-300 ring-inset"
             >
               <option value="">None — run manually</option>
-              {scenarioOptions.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.key} · {s.title} ({s.layer})
-                </option>
+              {scenarioGroups.groups.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.options.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.key} · {s.title} ({s.layer})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
+            {scenarios.isError && (
+              <p className="mt-1 text-xs text-rose-700" data-testid="scenario-hint">
+                The automation registry could not be loaded, so no scenario can be chosen. Check
+                that the API is running and reload the page.
+              </p>
+            )}
+            {scenarios.isSuccess && !scenarioGroups.matched && (
+              <p className="mt-1 text-xs text-amber-700" data-testid="scenario-hint">
+                No scenario belongs to the feature "{values.feature.trim()}". All scenarios are
+                listed by feature; pick one that tests this case, or use a feature name such as{' '}
+                {scenarioGroups.groups.map((g) => g.label).join(', ')}.
+              </p>
+            )}
             <p className="mt-1 text-xs text-slate-500">
               Only predefined Playwright scenarios can run automatically. Without one the case stays
               Manual only. {errors.scenarioKey}
