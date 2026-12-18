@@ -138,6 +138,14 @@ These runs were performed during development against a live API:
 | CI-style rehearsal (fresh `_test` database, production builds, random secrets) | 38 requests, 101 assertions, 0 failures                                                                        |
 | `REPAYMENT_IDEMPOTENCY_DISABLED` injected (rehearsal)                          | Exit 1. Failed: "replayed with 200, not processed again" and "Idempotent-Replayed header is set"               |
 
+### In the Postman app
+
+The project owner also imported the collection into the Postman desktop app and ran it with the Collection Runner against their local API and Supabase. With no faults it passed all 101 assertions (36 s). With `ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE` switched on in the QA platform's Settings, exactly the two assertions on "Eligibility preview - credit score 649" failed (`expected 'ELIGIBLE' to deeply equal 'NOT_ELIGIBLE'`), and after switching it off all 101 passed again.
+
+| Postman, all 101 assertions passing                                                | Postman, injected credit-score bug caught                                                                |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| ![Postman run: 38 requests, 101 passed](screenshots/19-postman-run-101-passed.png) | ![Postman run with the fault on: 2 failed on the 649 request](screenshots/20-postman-fault-detected.png) |
+
 ## Database validation
 
 `apps/api/src/db/integrity.ts` defines 12 reusable, read-only SQL checks:
