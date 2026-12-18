@@ -5,7 +5,7 @@ import { SCENARIOS } from '../../src/modules/qa/registry/scenarios.js';
 import { AUTOMATION_DIR } from '../../src/modules/qa/runs/paths.js';
 import { mapStatus, parseResults, stripAnsi } from '../../src/modules/qa/runs/playwrightResults.js';
 import { buildChildEnv, buildGrep } from '../../src/modules/qa/runs/runner.service.js';
-import { createArtifactSigner } from '../../src/modules/qa/runs/artifacts.js';
+import { createArtifactSigner, withStorageShim } from '../../src/modules/qa/runs/artifacts.js';
 
 function specFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -236,5 +236,32 @@ describe('artifact signer', () => {
     expect(signer.verify(run!, Number(exp) + 1, sig!)).toBe(false);
     expect(signer.verify(run!, Math.floor(Date.now() / 1000) - 10, sig!)).toBe(false);
     expect(signer.verify('../etc', Number(exp), sig!)).toBe(false);
+  });
+});
+
+describe('report storage shim', () => {
+  const report =
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.onload=()=>localStorage.getItem("theme")</script></head><body></body></html>';
+
+  it("runs before the report's own scripts", () => {
+    const out = withStorageShim(report);
+    const shimAt = out.indexOf('data-fintest-storage-shim');
+    expect(shimAt).toBeGreaterThan(out.indexOf('<head>'));
+    expect(shimAt).toBeLessThan(out.indexOf('window.onload'));
+    // The original document is otherwise unchanged.
+    expect(out.replace(/<script data-fintest-storage-shim>[\s\S]*?<\/script>/, '')).toBe(report);
+  });
+
+  it('only replaces storage that throws, and keeps nothing between page loads', () => {
+    const out = withStorageShim(report);
+    expect(out).toContain("['localStorage', 'sessionStorage']");
+    expect(out).toContain('catch');
+    expect(out).not.toMatch(/document\.cookie|indexedDB/);
+  });
+
+  it('still adds the shim when the document has no <head>', () => {
+    expect(withStorageShim('<html><body>x</body></html>')).toMatch(
+      /^<script data-fintest-storage-shim>/,
+    );
   });
 });
