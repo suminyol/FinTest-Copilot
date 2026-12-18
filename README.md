@@ -246,6 +246,12 @@ Newman reads the admin password from `NEWMAN_ADMIN_PASSWORD` or `SEED_USER_PASSW
 
 Details and the latest verified results are in [docs/API_TESTING.md](docs/API_TESTING.md).
 
+The same collection run in the Postman app by the project owner, before and after switching on `ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE`:
+
+| Postman, all 101 assertions passing                                                     | Postman, injected credit-score bug caught                                                                     |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| ![Postman run: 38 requests, 101 passed](docs/screenshots/19-postman-run-101-passed.png) | ![Postman run with the fault on: 2 failed on the 649 request](docs/screenshots/20-postman-fault-detected.png) |
+
 **Measured on Windows 11 with Supabase** (205 ms per query): API 278 passed in 733 s, web 22, Playwright 30, Newman 101 assertions, AI service 20; the controlled-fault demo was completed through to a closed defect. Full figures in [docs/API_TESTING.md](docs/API_TESTING.md#measured-on-a-hosted-database-supabase-windows).
 
 ### Using a hosted database (Supabase)
