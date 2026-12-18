@@ -1,4 +1,4 @@
-# FinTest Copilot (AutoTest)
+# FinTest Copilot
 
 An AI-assisted testing platform for a **simulated** Loan Origination System (LOS).
 It combines a demo loan app (the system under test), a QA dashboard, a Playwright automation framework,
@@ -130,7 +130,12 @@ To show that the suite catches regressions, an admin can switch on one of three 
 
 ## Run it locally
 
-**1. Install dependencies**
+**1. Get the code and install dependencies**
+
+```bash
+git clone https://github.com/suminyol/FinTest-Copilot.git
+cd FinTest-Copilot
+```
 
 ```bash
 npm install
@@ -275,7 +280,7 @@ The app and the tests work with a hosted PostgreSQL such as Supabase; no code ch
 
 Secrets: `CI_JWT_SECRET`, `CI_SEED_USER_PASSWORD` and `CI_AI_SERVICE_TOKEN`. If they are not set, the job generates random masked values, so forks still work. CI never calls a real LLM.
 
-A manual dispatch can switch on one controlled fault to demonstrate that the pipeline fails on a regression. Verified in [run 50132842085](https://github.com/suminyol/AutoTest/actions/runs/50132842085) with `ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE`: Playwright 29 passed and 1 failed (TC-0018, `LOAN-ELIG-002`: `credit score 649 must not be eligible`), Newman 2 of 101 assertions failed, the job failed, and the artifact with the failing trace was still uploaded.
+A manual dispatch can switch on one controlled fault to demonstrate that the pipeline fails on a regression. Verified in [run 50132842085](https://github.com/suminyol/FinTest-Copilot/actions/runs/50132842085) with `ELIGIBILITY_CREDIT_SCORE_OFF_BY_ONE`: Playwright 29 passed and 1 failed (TC-0018, `LOAN-ELIG-002`: `credit score 649 must not be eligible`), Newman 2 of 101 assertions failed, the job failed, and the artifact with the failing trace was still uploaded.
 
 ## Scripts
 
