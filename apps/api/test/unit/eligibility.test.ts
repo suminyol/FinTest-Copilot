@@ -109,8 +109,8 @@ describe('interestRateFor', () => {
   });
 });
 describe('income boundary (25,000)', () => {
-it('fails just below the minimum income and passes at it', () => {
-  expect(failed({ monthlyIncome: 24999 })).toContain('MIN_INCOME');
-  expect(failed({ monthlyIncome: 25000 })).not.toContain('MIN_INCOME');
-});
+  it('fails just below the minimum income and passes at it', () => {
+    expect(failed({ monthlyIncome: 24999 })).toContain('MIN_INCOME');
+    expect(failed({ monthlyIncome: 25000 })).not.toContain('MIN_INCOME');
+  });
 });
